@@ -74,7 +74,7 @@ let { cloud, dome } = sky()
 buildings(registry.flatMap((r) => r.ids))
 landmarks()
 let base = ground(),
-  bus = scenery()
+  buses = scenery()
 let style = [0, 1, 0, 0],
   found = new Set()
 try {
@@ -106,7 +106,7 @@ for (let i = 0; i < 24; i++) {
 let stops = [
   ['Whitworth Arch', 0, -4, 0, 28, 0],
   ['Old Quadrangle', 11, -35, 7, -22, -0.2985],
-  ['Manchester Museum', 48, 10, 32, 13, -1.3854],
+  ['Manchester Museum', 79, 8, 68, 25.5, -0.62],
   ['University Place', 116, 29, 98, 28, -1.6263],
   ['Brunswick Park', 44, 59, 27, 57, -1.688],
   ['Kilburn Building', 186, 32, 166, 29, -1.72],
@@ -124,6 +124,9 @@ const destinations = stops.concat([
   ['National Graphene Institute', 303, 148, 338, 132, 0.95 + Math.PI / 2],
   ['Nancy Rothwell Building', 450, 148, 402, 138, 0.9 + Math.PI],
   ['Contact', -293, -26, -307, -13, -0.8],
+  ['Royal Northern College of Music', 380, 15, 341, 36, -0.93],
+  ['All Saints Park, Manchester Met', 616, -36, 575, 17, -0.6],
+  ['Manchester Met Business School', 668, -110, 652, -84, -0.55],
 ])
 let tokens = stops.map(([name, x, z], i) => {
   let o = bee()
@@ -254,7 +257,10 @@ function display() {
   for (let [i, { o, offset, dir, rate }] of crowd.entries()) {
     let x =
       i < 16
-        ? ((((offset + dir * clock * rate + 18000) % 360) + 360) % 360) - 170
+        ? camera.position.x -
+          180 +
+          ((((offset + dir * clock * rate - camera.position.x) % 360) + 720) %
+            360)
         : 8 + Math.sin(clock * 0.044 + offset) * 24
     let z =
       i < 16
@@ -268,11 +274,17 @@ function display() {
       ((i < 16 ? dir : Math.sign(Math.cos(clock * 0.044 + offset))) * pi) / 2
     o.userData.pose(clock * 3.2 * rate, 0.56)
   }
-  let x = ((clock * 8.8 + 348) % 575) - 330
-  bus.position.set(x, 0, roadZ(x) - 1.99)
-  bus.rotation.y = x < 0 ? 0.058 : x < 60 ? 0.033 : -0.033
-  bus.visible =
-    Math.hypot(x - pos.x, bus.position.z - pos.z) > 5 || state == 'menu'
+  // Two buses each way, keeping left on the real road line
+  for (let [i, bus] of buses.entries()) {
+    let dir = i % 2 ? -1 : 1,
+      s = (clock * 8.8 + i * 340 + (i ? 0 : 578)) % 1360,
+      x = dir > 0 ? s - 560 : 800 - s,
+      slope = (roadZ(x + 4) - roadZ(x - 4)) / 8
+    bus.position.set(x, 0, roadZ(x) - 1.99 * dir)
+    bus.rotation.y = -Math.atan(slope) + (dir < 0 ? pi : 0)
+    bus.visible =
+      Math.hypot(x - pos.x, bus.position.z - pos.z) > 6 || state == 'menu'
+  }
   for (let [i, o] of tokens.entries()) {
     o.visible = state == 'play' && !found.has(i)
     o.rotation.y = clock * 1.95
@@ -559,16 +571,36 @@ for (let { r } of data.b) {
   chart.strokeStyle = '#f9f0df'
   chart.stroke()
 }
+// The big map runs from the Academy and hospital edge up to Manchester Met
+const zoomed = 0.83,
+  middle = [147, 24]
+for (let [r] of data.flyover) {
+  chart.beginPath()
+  for (let p of r) chart.lineTo(...p)
+  chart.lineWidth = 9
+  chart.strokeStyle = '#6d7086'
+  chart.stroke()
+}
 const mark = (x, z) => [
-  480 + 1.48 * (-0.476 * x + 0.87944 * z),
-  480 + 1.48 * (-0.87944 * x - 0.476 * z),
+  480 + zoomed * (-0.476 * (x - middle[0]) + 0.87944 * (z - middle[1])),
+  480 + zoomed * (-0.87944 * (x - middle[0]) - 0.476 * (z - middle[1])),
+]
+const streets = [
+  ['OXFORD ROAD', 210, 25, 1.075],
+  ['OXFORD ROAD', -170, 34, 1.18],
+  ['BOOTH ST WEST', 340, -88, -0.497],
+  ['BOOTH ST EAST', 340, 120, -0.497],
+  ['GROSVENOR ST', 561, 120, -0.497],
+  ['CAVENDISH ST', 560, -58, -0.497],
+  ['UPPER BROOK ST', 330, 268, 1.17],
+  ['MANCUNIAN WAY', 743, -105, -0.51],
 ]
 function drawMap(big = false) {
   let c = $(big ? 'map' : 'mini').getContext('2d'),
     w = c.canvas.width,
-    s = big ? 1.48 : 2.52,
-    ox = big ? 0 : pos.x,
-    oz = big ? 0 : pos.z
+    s = big ? zoomed : 2.52,
+    ox = big ? middle[0] : pos.x,
+    oz = big ? middle[1] : pos.z
   c.setTransform(1, 0, 0, 1, 0, 0)
   c.fillStyle = '#e8decf'
   c.fillRect(0, 0, w, w)
@@ -598,7 +630,7 @@ function drawMap(big = false) {
     dot(
       x,
       z,
-      big ? 12.5 : 4.5,
+      big ? 12.5 / zoomed : 4.5,
       big
         ? selected === i
           ? '#e07a11'
@@ -614,8 +646,9 @@ function drawMap(big = false) {
       c.save()
       c.translate(x, z)
       c.rotate(-orient)
+      c.scale(1 / zoomed, 1 / zoomed)
       c.fillStyle = 'white'
-      c.font = '17px Body'
+      c.font = '16px Body'
       c.textAlign = 'center'
       c.fillText(i + 1, 0, 5)
       c.restore()
@@ -629,12 +662,11 @@ function drawMap(big = false) {
         z = oz + ((z - oz) * 66) / r
       }
     }
-    dot(x, z, big ? 9 : 6, '#e94c67')
+    dot(x, z, big ? 9 / zoomed : 6, '#e94c67')
   }
-  let far =
-    big && Math.max(...mark(pos.x, pos.z).map((a) => Math.abs(a - 480))) / 458
-  c.translate(pos.x / Math.max(1, far), pos.z / Math.max(1, far))
+  c.translate(pos.x, pos.z)
   c.rotate(yaw)
+  if (big) c.scale(1.7, 1.7)
   c.beginPath()
   c.moveTo(0, -10)
   c.lineTo(7, 7)
@@ -652,16 +684,18 @@ function drawMap(big = false) {
   c.textAlign = 'center'
   c.fillText('N', w / 2, 34)
   if (big) {
-    c.save()
-    c.translate(371, 248)
-    c.rotate(1.11)
-    c.font = '14px Body'
-    c.fillStyle = 'white'
-    c.lineWidth = 2
-    c.strokeStyle = '#655770'
-    c.strokeText('OXFORD ROAD', 0, 0)
-    c.fillText('OXFORD ROAD', 0, 0)
-    c.restore()
+    for (let [name, x, z, a] of streets) {
+      c.save()
+      c.translate(...mark(x, z))
+      c.rotate(a)
+      c.font = '12px Body'
+      c.fillStyle = '#fff'
+      c.lineWidth = 3
+      c.strokeStyle = '#4d4260'
+      c.strokeText(name, 0, 4)
+      c.fillText(name, 0, 4)
+      c.restore()
+    }
   }
 }
 let selected = -1
@@ -1014,7 +1048,7 @@ function update(dt) {
         pz = pos.z + dz / n,
         E = -0.476 * px + 0.87944 * pz,
         S = -0.87944 * px - 0.476 * pz
-      if (E < 379 && E > -481 && S < 432 && S > -675) {
+      if (E < 379 && E > -481 && S < 432 && S > -716) {
         pos.x = px
         pos.z = pz
         collide(pos)

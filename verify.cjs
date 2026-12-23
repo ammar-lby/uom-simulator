@@ -3,7 +3,7 @@
 const open = require('./tools/browser.cjs')
 const extra = `
 const G=1.5,free=(x,z)=>{for(const [a,b] of [[0,0],[.6,0],[-.6,0],[0,.6],[0,-.6]])if(solid(x+a,z+b))return false
- const E=-.476*x+.87944*z,S=-.87944*x-.476*z;return E<379&&E>-481&&S<432&&S>-675}
+ const E=-.476*x+.87944*z,S=-.87944*x-.476*z;return E<379&&E>-481&&S<432&&S>-716}
 function route(x0,z0,x1,z1){ const key=(i,j)=>i*4096+j, I=Math.round(x0/G)+1024,J=Math.round(z0/G)+1024,A=Math.round(x1/G)+1024,B=Math.round(z1/G)+1024
  const from=new Map([[key(I,J),0]]),open=[[0,0,I,J]],push=(n)=>{open.push(n);let i=open.length-1;while(i){let p=(i-1)>>1;if(open[p][0]<=open[i][0])break;[open[p],open[i]]=[open[i],open[p]];i=p}},pop=()=>{let r=open[0],l=open.pop();if(open.length){open[0]=l;let i=0;for(;;){let c=2*i+1;if(c>=open.length)break;if(c+1<open.length&&open[c+1][0]<open[c][0])c++;if(open[i][0]<=open[c][0])break;[open[i],open[c]]=[open[c],open[i]];i=c}}return r}
  const cost=new Map([[key(I,J),0]]);let n=0

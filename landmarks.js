@@ -12,12 +12,12 @@ import {
   rand,
 } from './world'
 import { registry } from './buildings/index'
-const tan = '#da9d68',
-  sand = '#edb780',
-  edge = '#ffda99',
-  dark = '#a46548',
-  roof = '#b8412c',
-  tile = '#dd5835',
+const tan = '#c49f75',
+  sand = '#d6b78c',
+  edge = '#e8cfa6',
+  dark = '#8e6a4d',
+  roof = '#9c3f2c',
+  tile = '#b84f36',
   slate = '#556183',
   shade = '#543942',
   glass = '#3e506f',
@@ -401,7 +401,6 @@ export function landmarks() {
             0.024,
           )
   }
-  sign('MANCHESTER MUSEUM', 36.1, 6.9, 5.75, 13.2, 1.27, '#283755', '#ffefcb')
   // Old quad rooflines
   for (let [x, z, w, y, d] of [
     [3, -71.6, 82, 15, 13],

@@ -7,6 +7,7 @@ const fs = require('fs'),
   trees = [],
   roads = [],
   land = [],
+  flyover = [],
   benches = [],
   lamps = []
 for (const o of e)
@@ -106,6 +107,9 @@ for (const w of Object.values(W)) {
               ? 4
               : 0
     if (type) land.push([type, r])
+  } else if (/^motorway/.test(t.highway) || t.highway == 'trunk_link') {
+    // Mancunian Way. Slip roads need their start and end heights checked by hand.
+    flyover.push([r, 6.4, 6.4])
   } else if (
     t.highway &&
     !t.indoor &&
@@ -165,5 +169,5 @@ console.log(
 )
 fs.writeFileSync(
   'data.json',
-  JSON.stringify({ b, trees, roads, land, benches, lamps }),
+  JSON.stringify({ b, trees, roads, land, benches, lamps, flyover }),
 )

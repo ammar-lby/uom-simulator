@@ -12,7 +12,12 @@ import graphene from './graphene'
 import rothwell from './rothwell'
 import contact from './contact'
 import academy from './academy'
+import museum from './museum'
+import mancunian from './mancunian'
+import { businessSchool, brickPair, dalton, grosvenor, righton, rncm, aquatics, site } from './met'
+import skyline from './skyline'
 export const registry = [
+  { build: museum, ids: [79819877] },
   { build: ambs, ids: [369586586] },
   { build: kilburn, ids: [75361245] },
   { build: union, ids: [31303112] },
@@ -26,4 +31,14 @@ export const registry = [
   { build: rothwell, ids: [419460176] },
   { build: contact, ids: [136502886] },
   { build: academy, ids: [172821403] },
+  { build: rncm, ids: [79819312] },
+  { build: aquatics, ids: [187024712] },
+  { build: grosvenor, ids: [1174037683, 1174037697] },
+  { build: righton, ids: [136506106] },
+  { build: businessSchool, ids: [136506119] },
+  { build: brickPair, ids: [1174022089, 1846107] },
+  { build: dalton, ids: [1219775403] },
+  { build: site, ids: [] },
+  { build: mancunian, ids: [] },
+  { build: skyline, ids: [] },
 ]

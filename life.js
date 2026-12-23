@@ -13,6 +13,7 @@ import {
   rect,
   data,
   roadZ,
+  onRoad,
   mat,
   env,
 } from './world'
@@ -150,8 +151,8 @@ export function scenery() {
     [34, -39],
     [20, -26],
   ])
-  for (let x = -328; x < 490; x += 10 + rand() * 12)
-    if (Math.abs(x) > 75) list.push([x, roadZ(x) + (rand() < 0.5 ? 10 : -10)])
+  for (let x = -560; x < 800; x += 10 + rand() * 12)
+    if (Math.abs(x) > 75 && !(x > 700 && x < 765)) list.push([x, roadZ(x) + (rand() < 0.5 ? 9.4 : -9.4)])
   for (let i = 0; i < 9; i++) tree(0, 40, 9)
   // Keep the main doors and photo views clear
   let doors = [
@@ -160,6 +161,9 @@ export function scenery() {
     [-246, 36, 9],
     [277, 22, 9],
     [-100, -69, 14],
+    [84, 10, 16],
+    [664, -96, 10],
+    [560, -16, 9],
   ]
   let entries = list.filter(
     ([x, z]) =>
@@ -167,7 +171,7 @@ export function scenery() {
       Math.hypot(x + 25, z - 60) > 9 &&
       Math.hypot(x + 9, z - 59) > 7 &&
       !solid(x, z) &&
-      Math.abs(roadZ(x) - z) > 4.8 &&
+      !onRoad(x, z, 0.9) &&
       !(x > -33 && x < 15 && z > 23 && z < 41),
   )
   trees.forEach(([parts], k) => {
@@ -228,9 +232,10 @@ export function scenery() {
       }
     }
   }
-  for (let x = -353; x < 490; x += 24) {
-    lamp(x, roadZ(x) - 6.2, Math.abs(x) < 215)
-    if (x % 3 == 1) lamp(x + 10, roadZ(x + 10) + 6, false)
+  for (let x = -545; x < 800; x += 24) {
+    let far = roadZ(x + 10) + 6
+    if (!onRoad(x, roadZ(x) - 6.2, 0.6)) lamp(x, roadZ(x) - 6.2, Math.abs(x) < 215)
+    if (x % 2 && !onRoad(x + 10, far, 0.6)) lamp(x + 10, far, false)
   }
   for (let [x, z] of data.benches.concat([
     [-14, -29],
@@ -325,7 +330,7 @@ export function scenery() {
     pi / 2,
     bus,
   )
-  return bus
+  return [0, 1, 2, 3].map((i) => (i ? scene.add(bus.clone()) && scene.children.at(-1) : bus))
 }
 export function bee() {
   let b = new Batch()

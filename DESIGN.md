@@ -32,8 +32,24 @@ Photos were viewed in a browser for reference only. None are in this repository.
 | Contact | 136502886 | Zinc front, lettering, chimneys, pierced brick | Which edge the front stands on |
 | Manchester Academy | 172821403 | Banded glass tower, teal hall, brick shed | Rear |
 
+| Manchester Museum | 79819877 | Star gables, battlements, glazed pyramid roof, 1927 tower block, old Dental Hospital, order along the road | Width of each section, and everything behind the front |
+| RNCM | 79819312 | Concrete box, glass foyer, dark corner box, red panel | Rear |
+| Aquatics Centre | 187024712 | Sweeping roof, glazed gable, sunshades | Which way the roof falls |
+| Grosvenor East and School of Art | 1174037683, 1174037697 | Grid tower, portico, Gothic gables (from a render and an old photo) | Rear |
+| Righton Building | 136506106 | Faience and terracotta shop front | Rear |
+| Manchester Met Business School | 136506119 | Folded glass, dark colonnade | Exact height |
+| Sandra Burslem, John Dalton | 1174022089, 1846107 | Brick bands from an All Saints photo | John Dalton's front is a guess |
+| Dalton | 1219775403 | Gold fins, glazed base | Rear |
+| Mancunian Way | motorway ways | Real alignment | Heights, piers and slip-road slopes |
+
+The All Saints library site is shown with hoardings and a crane, because the map has no building there and the replacement is not finished. Blocks north of x = 860 (`buildings/skyline.js`) are backdrop only, not real footprints.
+
+## Map accuracy
+
+Buildings, roads, paths, parks and named trees come from OpenStreetMap at 1:1. Trees, lamps, buses and people along Oxford Road follow its mapped centreline. Unnamed buildings have real outlines but estimated heights and generic windows. The ground is level.
+
 Heights are estimated from storeys in the photos. The map data has no measured heights for these buildings.
 
 ## Budgets
 
-Measured in the automated run: 85 to 175 draw calls and about 440,000 to 530,000 triangles at the four checked views, WebGL error 0. Each landmark uses at most three merged meshes, plus its signs. Frame time has not been measured on a real graphics card.
+Measured in the automated run: 115 to 213 draw calls and about 550,000 to 660,000 triangles at the four checked views, WebGL error 0. Each landmark uses at most three merged meshes, plus its signs. Frame time has not been measured on a real graphics card.

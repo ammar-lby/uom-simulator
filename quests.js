@@ -5,7 +5,7 @@ import { person } from './life'
 export const guide = [
   ['Whitworth Hall', -14, 13.5, 'The ceremonial hall on Oxford Road, designed by Paul Waterhouse and finished in 1902. Generations of Manchester students have graduated here.'],
   ['John Owens Building', 2, -47, 'Alfred Waterhouse’s Gothic building of 1873, named after the merchant whose bequest founded Owens College in 1851.'],
-  ['Manchester Museum', 40, 10.5, 'Opened to the public in 1890 in a building by Alfred Waterhouse. It is free to visit and home to Stan the T. rex.'],
+  ['Manchester Museum', 91, 8, 'Opened to the public in 1890 in a building by Alfred Waterhouse. It is free to visit and home to Stan the T. rex.'],
   ['Alliance Manchester Business School', 268, 18.5, 'Founded in 1965 as one of the UK’s first two business schools. It took the Alliance name in 2015 after a gift from Lord Alliance.'],
   ['Kilburn Building', 172, 34, 'Home of Computer Science, named after Tom Kilburn. In June 1948 the Manchester Baby ran the world’s first stored program.'],
   ['Alan Turing Building', 169, 204.5, 'Home of Mathematics. Alan Turing worked in Manchester from 1948 and wrote “Computing Machinery and Intelligence” here.'],
@@ -18,6 +18,12 @@ export const guide = [
   ['Students’ Union', -150, 21.5, 'The 1950s home of one of the largest students’ unions in the country, with music venues upstairs and down.'],
   ['Holy Name Church', -184, 48, 'Designed by Joseph Aloysius Hansom, who also gave his name to the Hansom cab. It opened in 1871.'],
   ['Manchester Academy', -239, 30, 'Opened in 1990. Nirvana, Radiohead and Oasis are among the bands that have played the Academy venues.'],
+  ['Royal Northern College of Music', 366, 19.5, 'Formed in 1973 when Manchester’s two music colleges merged. Students give hundreds of public performances a year.'],
+  ['Manchester Aquatics Centre', 440, 36.5, 'Built for the 2002 Commonwealth Games, with two 50-metre pools stacked one above the other.'],
+  ['Manchester School of Art', 557, -50, 'One of the oldest art schools in the country, founded in 1838. L. S. Lowry took classes here.'],
+  ['All Saints Park', 578, 15, 'The green heart of Manchester Met. All Saints Church stood here until the late 1940s.'],
+  ['Manchester Met Business School', 661, -112, 'The faceted glass building opened in 2012. Its folded panels bounce the sky back at you from every angle.'],
+  ['Mancunian Way', 728, 17, 'The city’s elevated motorway, opened in 1967. Oxford Road slips underneath it on the way into town.'],
   ['Contact', -307, -24, 'The tall chimneys ventilate the theatre naturally. Contact is known for putting young people in charge.'],
 ]
 const M = [
@@ -44,7 +50,7 @@ const M = [
     brief: 'Lead four visitors around campus. They only jog, so wait for the whole group at every stop.',
     steps: [
       { at: [0, 13], say: 'Show them Whitworth Arch', wow: '“It looks like Hogwarts!”' },
-      { at: [48, 12], say: 'On to Manchester Museum', wow: '“Can we see the T. rex?”' },
+      { at: [80, 9], say: 'On to Manchester Museum', wow: '“Can we see the T. rex?”' },
       { at: [108, 27], say: 'Next, University Place', wow: '“Is that… a tin can?”' },
       { at: [178, 33], say: 'Finish at the Kilburn Building', wow: '“I’m applying here.”' },
     ],
@@ -65,11 +71,11 @@ const M = [
     steps: [{ any: [[-40, 12], [32, 30], [-122, 37], [92, 28], [-166, 25]], say: 'Hand out umbrellas' }],
   },
   {
-    id: 'corridor', name: 'Oxford Road time trial', icon: '🚲', start: [-300, 38, -1.63], limit: 80, gold: 42, silver: 54, bike: true, gates: true,
-    brief: 'Slalom the full length of the campus by bike, one gate at a time.',
-    steps: Array.from({ length: 11 }, (_, i) => {
-      let x = -262 + i * 60
-      return { at: [x, roadZ(x) + (i % 2 ? 2.6 : -2.6)], r: 4.2, say: 'Gate ' + (i + 1) + ' of 11' }
+    id: 'corridor', name: 'Oxford Road time trial', icon: '🚲', start: [-300, 46, -1.45], limit: 115, gold: 68, silver: 84, bike: true, gates: true,
+    brief: 'Ride the whole Oxford Road corridor, from the Academy to Manchester Met, one gate at a time.',
+    steps: Array.from({ length: 14 }, (_, i) => {
+      let x = -250 + i * 74
+      return { at: [x, roadZ(x) + (i % 2 ? 2.6 : -2.6)], r: 4.2, say: 'Gate ' + (i + 1) + ' of 14' }
     }),
   },
   {

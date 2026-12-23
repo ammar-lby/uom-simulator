@@ -227,7 +227,7 @@ export function ground() {
       draw(r, '#fff3ce', 0.35)
       c.setLineDash([])
     }
-  for (let x of [0, 65, -121, 151])
+  for (let x of [0, 65, -121, 151, 322, 546, 672])
     for (let z = -3; z <= 3; z += 1.4) {
       c.fillStyle = '#fdf6e2'
       c.fillRect(x - 2, z + roadZ(x), 4, 0.7)
@@ -268,14 +268,39 @@ export function ground() {
   }
   let floor = mesh(new T.PlaneGeometry(size, size).rotateX(-pi / 2), m)
   floor.castShadow = false
+  let beyond = mesh(new T.PlaneGeometry(3200, 3200).rotateX(-pi / 2), new T.MeshLambertMaterial({ color: '#c9beb0' }))
+  beyond.castShadow = false
+  beyond.position.y = -0.12
   return c.canvas
 }
+// Real centreline of Oxford Road from the map, so everything beside it lines up.
+const line = data.roads
+  .filter(([t, , r]) => t == 5 && r.every((p) => p[1] > 10 && p[1] < 65))
+  .flatMap(([, , r]) => r)
+  .sort((a, b) => a[0] - b[0])
 export function roadZ(x) {
-  return x < 0
-    ? 20 - x * 0.058
-    : x < 60
-      ? 20 - x * 0.033
-      : 18 + (x - 60) * 0.033
+  if (x <= line[0][0]) return line[0][1]
+  for (let i = 1; i < line.length; i++)
+    if (x <= line[i][0]) {
+      let [a, b] = [line[i - 1], line[i]],
+        d = b[0] - a[0]
+      return d < 0.01 ? b[1] : a[1] + ((b[1] - a[1]) * (x - a[0])) / d
+    }
+  return line.at(-1)[1]
+}
+// Carriageways other than Oxford Road, for keeping trees and lamps out of junctions.
+const lanes = new Grid(20)
+for (let [t, w, r] of data.roads)
+  if (t >= 2 && t < 5)
+    for (let i = 1; i < r.length; i++) {
+      let [a, b] = [r[i - 1], r[i]]
+      lanes.add({ a, b, w }, Math.min(a[0], b[0]) - 9, Math.min(a[1], b[1]) - 9, Math.max(a[0], b[0]) + 9, Math.max(a[1], b[1]) + 9)
+    }
+export function onRoad(x, z, gap = 1) {
+  return (
+    Math.abs(roadZ(x) - z) < 4 + gap ||
+    lanes.at(x, z).some(({ a, b, w }) => Math.sqrt(closest(x, z, ...a, ...b)[2]) < w / 2 + gap)
+  )
 }
 function facade(mode) {
   let c = canvas(256),

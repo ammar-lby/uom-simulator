@@ -1,10 +1,12 @@
 # Manchester Simulator
 
-Explore the University of Manchester's Oxford Road campus in 3D. Thirteen landmarks are modelled from real photos on their real footprints, including Alliance Manchester Business School. Take on eight missions from Fresher to Graduate, ride a bike, read the campus signs, find eight hidden bees and teleport between seventeen locations.
+Explore the University of Manchester's Oxford Road campus in 3D, all the way up to Manchester Met and the Mancunian Way. The streets and footprints come from OpenStreetMap. More than twenty landmarks are modelled from photos, including Manchester Museum and Alliance Manchester Business School. Take on eight missions from Fresher to Graduate, ride a bike, read the campus signs, find eight hidden bees and teleport between twenty locations.
 
 ![Manchester Simulator on Oxford Road](preview.png)
 
 ![Alliance Manchester Business School in the game](preview-ambs.jpg)
+
+![Manchester Museum in the game](preview-museum.jpg)
 
 ## Play offline
 
@@ -20,7 +22,7 @@ Download [Manchester Simulator.html](dist/Manchester%20Simulator.html) with GitH
 | Missions | J |
 | Read a sign or take a photo | F |
 | Change camera | C switches between first and third person. Scroll to zoom in third person. R recentres. |
-| Teleport | T or M opens the map. Pick any of the 17 markers or press 1–9 for the first nine. |
+| Teleport | T or M opens the map. Pick any of the 20 markers or press 1–9 for the first nine. |
 | Pause and settings | P or Esc |
 
 On a touchscreen, use the left stick, swipe to look, tap Run to toggle sprinting, Bike to hop on or off, and Jump. Use the purple Teleport button to choose a destination. In the pause menu, change the time of day, look sensitivity, weather, camera or detail level. Detail runs from Chunky pixels to Sharp, which is the default.
@@ -37,10 +39,10 @@ The first bee is under Whitworth Arch. Green pins mark bees you’ve already fou
 | Open day guide | Lead four visitors who follow your footsteps |
 | Prospectus photographer | Frame and photograph four buildings |
 | Brolly rescue | Hand umbrellas to five soaked students in the rain |
-| Oxford Road time trial | Ride eleven gates the length of the campus |
+| Oxford Road time trial | Ride fourteen gates from the Academy to Manchester Met |
 | Graduation day | Unlocks last, with cap, gown and confetti |
 
-Each timed mission has gold, silver and bronze times. Sixteen black signs around campus fill the field guide.
+Each timed mission has gold, silver and bronze times. Twenty-two black signs around campus fill the field guide.
 
 ## Build
 
@@ -62,6 +64,7 @@ The build creates a standalone HTML file in the dist folder. It includes Three.j
 - `life.js` draws the characters, street furniture, trees, bus and sky.
 - `page.html` contains the interface, styles and its inline illustrations.
 - `data.json` is the projected map. The origin is the front of Whitworth Arch. Coordinates are metres with +X roughly up Oxford Road towards the city and +Z across the road towards Brunswick Park. The maps are north-up.
+- `buildings/skyline.js` is distant backdrop, not real map data.
 - `bake.cjs` is optional. It rebuilds the map from an OpenStreetMap API 0.6 JSON extract named `map.json` using the box `-2.2415,53.4612,-2.2263,53.4722`. The included data.json is enough to build the game. Changes to the source map may require adjustments to the landmark IDs and locations.
 - `verify.cjs` plays the built game in local Chrome or Edge. A bot finishes every mission and checks every destination, bee and sign. Set `CHROME_PATH` if your browser is somewhere unusual.
 - `tools/snap.cjs` saves snapshots from any camera position, for comparing a building with a photo.
