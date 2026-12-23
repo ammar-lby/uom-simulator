@@ -157,10 +157,7 @@ const destinations = stops.concat([
   ['Nancy Rothwell Building', 450, 148, 402, 138, 0.9 + Math.PI],
   ['Contact', -293, -26, -307, -13, -0.8],
   ['Royal Northern College of Music', 380, 15, 341, 36, -0.93],
-  ['All Saints Park, Manchester Met', 616, -36, 575, 17, -0.6],
-  ['Manchester Met Business School', 668, -110, 652, -84, -0.55],
   ['University Green shops', 257, -46, 238, -62, -2.27],
-  ['Oxford Road takeaways', 607, 41, 588, 31, -2.2],
 ])
 let tokens = stops.map(([name, x, z], i) => {
   let o = bee()
@@ -223,7 +220,7 @@ function pace(ms) {
       if (auto.wasted > 1) auto.px = Math.max(auto.px, 7e5), resize()
       auto.tier++
       reach.far = [430, 300, 210][auto.tier]
-      reach.detail = [95, 45, 25][auto.tier]
+      reach.detail = [62, 40, 22][auto.tier]
       setLight(time)
       lastCull.x = 1e9
     } else auto.done = true
@@ -270,9 +267,9 @@ const shots = [
   { name: 'Whitworth Hall', from: [-34, 5, 60], to: [-20, 9, 62], look: [3, 16, 0], view: 54 },
   { name: 'Manchester Museum', from: [64, 3, 32], to: [74, 5, 34], look: [87, 11, 2], view: 58 },
   { name: 'University Green', from: [226, 3, -76], to: [230, 6, -54], look: [262, 8, -38], view: 56 },
+  { name: 'Main Library', from: [-66, 3, -104], to: [-58, 6, -110], look: [-50, 11, -156], view: 60 },
+  { name: 'John Owens Building', from: [-6, 3, -26], to: [2, 5, -30], look: [16, 11, -58], view: 60 },
   { name: 'Holy Name Church', from: [-226, 3, 26], to: [-214, 6, 20], look: [-196, 25, 62], view: 64 },
-  { name: 'Manchester School of Art', from: [602, 3, -18], to: [594, 6, -34], look: [553, 9, -56], view: 54 },
-  { name: 'Manchester Met Business School', from: [646, 3, -70], to: [642, 6, -84], look: [680, 13, -120], view: 58 },
 ]
 function display() {
   let fov = 55
@@ -699,16 +696,9 @@ for (let { r } of data.b) {
   chart.strokeStyle = '#f9f0df'
   chart.stroke()
 }
-// The big map runs from the Academy and hospital edge up to Manchester Met
-const zoomed = 0.83,
-  middle = [147, 24]
-for (let [r] of data.flyover) {
-  chart.beginPath()
-  for (let p of r) chart.lineTo(...p)
-  chart.lineWidth = 9
-  chart.strokeStyle = '#6d7086'
-  chart.stroke()
-}
+// The big map runs from the Academy up to the Nancy Rothwell Building
+const zoomed = 1.08,
+  middle = [82, 28]
 const mark = (x, z) => [
   480 + zoomed * (-0.476 * (x - middle[0]) + 0.87944 * (z - middle[1])),
   480 + zoomed * (-0.87944 * (x - middle[0]) - 0.476 * (z - middle[1])),
@@ -718,10 +708,7 @@ const streets = [
   ['OXFORD ROAD', -170, 34, 1.18],
   ['BOOTH ST WEST', 340, -88, -0.497],
   ['BOOTH ST EAST', 340, 120, -0.497],
-  ['GROSVENOR ST', 561, 120, -0.497],
-  ['CAVENDISH ST', 560, -58, -0.497],
   ['UPPER BROOK ST', 330, 268, 1.17],
-  ['MANCUNIAN WAY', 743, -105, -0.51],
 ]
 function drawMap(big = false) {
   let c = $(big ? 'map' : 'mini').getContext('2d'),
@@ -1176,7 +1163,7 @@ function update(dt) {
         pz = pos.z + dz / n,
         E = -0.476 * px + 0.87944 * pz,
         S = -0.87944 * px - 0.476 * pz
-      if (E < 379 && E > -481 && S < 432 && S > -716) {
+      if (E < 379 && E > -481 && S < 432 && px < 505) {
         pos.x = px
         pos.z = pz
         collide(pos)

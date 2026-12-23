@@ -179,8 +179,8 @@ export function scenery() {
     [34, -39],
     [20, -26],
   ])
-  for (let x = -560; x < 800; x += 10 + rand() * 12)
-    if (Math.abs(x) > 75 && !(x > 700 && x < 765)) list.push([x, roadZ(x) + (rand() < 0.5 ? 9.4 : -9.4)])
+  for (let x = -560; x < 690; x += 10 + rand() * 12)
+    if (Math.abs(x) > 75) list.push([x, roadZ(x) + (rand() < 0.5 ? 9.4 : -9.4)])
   for (let i = 0; i < 9; i++) tree(0, 40, 9)
   // Keep the main doors and photo views clear
   let doors = [
@@ -199,11 +199,13 @@ export function scenery() {
     [246, -52, 10],
     [-220, 23, 9],
     [-208, 40, 10],
-    [598, -26, 9],
-    [578, -40, 11],
-    [644, -77, 9],
-    [664, -96, 10],
-    [560, -16, 9],
+    [-62, -107, 9],
+    [-56, -122, 10],
+    [-52, -138, 10],
+    [-90, -126, 9],
+    [-2, -28, 8],
+    [8, -42, 10],
+    [31, -44, 8],
   ]
   let entries = list.filter(
     ([x, z]) =>
@@ -276,7 +278,7 @@ export function scenery() {
       }
     }
   }
-  for (let x = -545; x < 800; x += 24) {
+  for (let x = -545; x < 690; x += 24) {
     let far = roadZ(x + 10) + 6
     if (!onRoad(x, roadZ(x) - 6.2, 0.6)) lamp(x, roadZ(x) - 6.2, Math.abs(x) < 215)
     if (x % 2 && !onRoad(x + 10, far, 0.6)) lamp(x + 10, far, false)

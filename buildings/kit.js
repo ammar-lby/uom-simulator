@@ -64,15 +64,15 @@ glassMat.onBeforeCompile = (s) => {
     )
 }
 
-// Thin pieces (glazing bars, mullions, sills) go in a second mesh that is only drawn close up.
+// Thin pieces (glazing bars, mullions, sills) go in separate 40 m tiles, each drawn only close up.
 class Split extends Batch {
   constructor() {
     super()
-    this.thin = new Batch()
+    this.thin = {}
   }
   add(g, c, x, y, z, w = 1, h = 1, d = 1, ...rest) {
     let small = g === cube && [w, h, d].sort((a, b) => a - b)[1] < 0.42
-    if (small) this.thin.add(g, c, x, y, z, w, h, d, ...rest)
+    if (small) (this.thin[Math.floor(x / 40) + '_' + Math.floor(z / 40)] ??= new Batch()).add(g, c, x, y, z, w, h, d, ...rest)
     else super.add(g, c, x, y, z, w, h, d, ...rest)
   }
 }
@@ -87,8 +87,8 @@ export class Kit {
       let o = b.finish(scene, m)
       if (o) cullable(o, 'far')
     }
-    let thin = this.flat.thin.finish()
-    if (thin) {
+    for (let b of Object.values(this.flat.thin)) {
+      let thin = b.finish()
       cullable(thin, 'detail')
       thin.castShadow = false
     }

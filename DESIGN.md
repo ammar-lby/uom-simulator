@@ -1,16 +1,12 @@
 # Design notes
 
-Built with the campus-simulator, campus-landmarks and campus-toolkit skills.
-
 ## Brief
 
 - **Campus:** University of Manchester, Oxford Road.
-- **The request, verbatim:** "make an actual very realistic architecture of uom even business school alliance building" and "Add more gameplay".
+- **Aim:** a realistic campus with things to do in it.
 - **Reading of it:** real massing, materials and openings, drawn as clean shapes. Auto detail is the default, and the pixel modes stay in the pause menu.
 - **Signature mechanic:** the worker bee trail, plus a student's path from Fresher to Graduate.
 - **Devices:** laptop first, phones supported. **Host:** one offline HTML file.
-
-The skill asks for a questionnaire before a new build. This was an existing game, so the answers above come from the request and the repository.
 
 ## Landmarks
 
@@ -22,7 +18,12 @@ Photos were viewed in a browser for reference only. None are in this repository.
 | Kilburn | 75361245 | Close brick piers, slot windows, grey sign box | Entrance position |
 | Students' Union | 31303112 | Stone centre bay, cornice, window grid, terrace | Rear |
 | Alan Gilbert Learning Commons | 216684105 | Zinc bands, coloured panels, clear corner | Rear tower position |
-| Main Library | 1839028 | Blank tower, brick stacks, canopy, stone-based older wing | North and west sides |
+| Main Library | 1839028 | 1930s wing with curved ends, tall stone-framed windows, two rows of small lights, oak doors; glazed link; blank tower with glazed head; fins, slots, raked canopy, purple sign | North, west and rear walls |
+| John Owens | 79714496 | Clock gable, canted bay, spirelet, twin porches, chimneys | Lime Grove side and rear |
+| Beyer | 217171535 | Great gable, three storeys of large windows, creeper | Rear |
+| Christie | 217170046 | Buttressed gable, pointed windows, corner turret | East end |
+| Schunck | 217553942 | Buff brick, round-headed windows, clock turret, steps | Rear |
+| Coupland | 436868788 | None used | All of it: windows and roofs follow the neighbours |
 | University Place | 354359689, 354359690 | Shingled drum, lettering, buff block | Rear |
 | Alan Turing | 334619210 | Grey blocks, ribbon windows, solar roof | Which side the photo shows |
 | Holy Name | 79713960 | Tower stages, octagon, portal, chapels | East end |
@@ -34,14 +35,8 @@ Photos were viewed in a browser for reference only. None are in this repository.
 | Manchester Museum | 79819877 | Star gables, battlements, glazed pyramid roof, 1927 tower block, old Dental Hospital, order along the road | Width of each section, and everything behind the front |
 | RNCM | 79819312 | Concrete box, glass foyer, dark corner box, red panel | Rear |
 | Aquatics Centre | 187024712 | Sweeping roof, glazed gable, sunshades | Which way the roof falls |
-| Grosvenor East and School of Art | 1174037683, 1174037697 | Grid tower, portico, Gothic gables (from a render and an old photo) | Rear |
-| Righton Building | 136506106 | Faience and terracotta shop front | Rear |
-| Manchester Met Business School | 136506119 | Folded glass, dark colonnade | Exact height |
-| Sandra Burslem, John Dalton | 1174022089, 1846107 | Brick bands from an All Saints photo | John Dalton's front is a guess |
-| Dalton | 1219775403 | Gold fins, glazed base | Rear |
-| Mancunian Way | motorway ways | Real alignment | Heights, piers and slip-road slopes |
 
-The All Saints library site is shown with hoardings and a crane, because the map has no building there and the replacement is not finished. Blocks north of x = 860 (`buildings/skyline.js`) are backdrop only, not real footprints.
+Blocks north of x = 700 (`buildings/skyline.js`) are backdrop only, not real footprints. Buildings between x = 505 and there are real outlines, but cannot be reached.
 
 ## Map accuracy
 
@@ -55,9 +50,11 @@ Heights are estimated from storeys in the photos. The map data has no measured h
 
 ## Name and look
 
-Renamed from "Manchester Simulator" to "Oxford Road" in December 2026. The title sits on a street nameplate. Bee yellow and black come from the city's worker bee. Barlow and Barlow Condensed are the only typefaces.
+The title sits on a street nameplate. Bee yellow and black come from the city's worker bee. Barlow and Barlow Condensed are the only typefaces.
 
-The loading screen is a drawn skyline of the landmarks (`tools/skyline.py`), and its percentage follows real building work. The title screen cuts between six places. The credit names the author, and the footer says the project is not affiliated with either university.
+The loading screen is a drawn skyline of the landmarks (`tools/skyline.py`), and its percentage follows real building work. The title screen cuts between six places. The footer credits the author and says the project is not affiliated with the University.
+
+The map covers the University campus, the RNCM and the Aquatics Centre. An earlier version ran on to All Saints and the Mancunian Way. That end was removed to spend the detail on the Main Library and the Old Quadrangle.
 
 ## Smoothness
 
@@ -68,11 +65,11 @@ The loading screen is a drawn skyline of the landmarks (`tools/skyline.py`), and
 ## Speed
 
 - Trees switch between a full and a light model by distance.
-- Glazing bars and other thin parts draw only within about 95 m, and buildings within about 430 m.
+- Glazing bars and other thin parts are split into 40 m tiles and draw only within about 62 m, and buildings within about 430 m.
 - All fixed signs share one texture and one draw call. So does the strolling crowd. Ordinary walls share one material.
 - Shadows take 4 samples and redraw only after 38 m of movement.
 - Auto detail changes the render size from measured frame times, then shortens the view if that is not enough.
 
 ## Budgets
 
-Measured in the automated run: 58 to 85 draw calls and about 190,000 to 290,000 triangles at the four checked views, WebGL error 0. Each landmark uses at most three merged meshes, plus its signs. Frame time has not been measured on a real graphics card.
+Measured in the automated run: 58 to 83 draw calls and about 163,000 to 256,000 triangles at the six checked views, WebGL error 0. Each landmark uses at most three merged meshes, plus its signs. Frame time has not been measured on a real graphics card.

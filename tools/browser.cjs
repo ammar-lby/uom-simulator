@@ -10,7 +10,7 @@ const found = [
   '/usr/bin/chromium',
 ].find((f) => f && fs.existsSync(f))
 module.exports = async (extra, viewport) => {
-  let root = path.join(__dirname, '..'), page = fs.readFileSync(path.join(root, 'dist/Oxford Road.html'), 'utf8')
+  let root = path.join(__dirname, '..'), page = fs.readFileSync(path.join(root, 'dist/Manchester Simulator.html'), 'utf8')
   let js = esbuild.buildSync({
     stdin: { contents: fs.readFileSync(path.join(root, 'game.js'), 'utf8') + extra, resolveDir: root },
     bundle: true, minify: true, write: false, legalComments: 'none', format: 'esm', target: 'es2022',

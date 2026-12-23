@@ -37,7 +37,7 @@ export default function alexander() {
     flat.box(white, x, 12.8, z, 2, 0.3, 2)
   }
   p.box(flat, white, m, 13.7, 1, L + 0.8, 1.6, 2.7)
-  p.sign('FACULTY OF ARTS', m, 13.65, 2.37, 8, 1.05, '#eee9dd', '#a08347', 'bold 84px Georgia')
+  p.sign('FACULTY OF ARTS', m, 13.65, 2.37, 8, 1.05, null, '#8d7444', 'bold 84px Georgia')
   p.box(flat, stone, m, 14.75, 1.1, L + 2, 0.5, 3.6)
   p.steps(0.5, (u) => p.box(flat, white, u, 14.42, 2.5, 0.24, 0.22, 0.4))
   gable(flat, '#c9c2b2', p, m, 15, 2.6, L + 1.6, 3.1, 8)
@@ -45,15 +45,26 @@ export default function alexander() {
   for (let s of [-1, 1]) p.box(flat, stone, m + (s * (L + 1.8)) / 4, 16.75, 2.6, Math.hypot((L + 1.8) / 2, 3.1), 0.4, 0.9, -s * Math.atan2(3.1, (L + 1.8) / 2))
   // Door, cartouche and steps
   p.box(flat, white, m, 3.9, 0.2, 3.5, 5.8, 0.5)
-  p.box(flat, '#211d1f', m, 3.5, 0.42, 2.2, 4.8, 0.1)
+  p.box(flat, '#4a2c22', m, 3.5, 0.42, 2.2, 4.8, 0.1)
+  for (let i of [-0.55, 0.55]) for (let y of [1.9, 3.4, 4.9]) p.box(flat, '#6b4231', m + i, y, 0.5, 0.8, 1.1, 0.06)
   p.box(flat, white, m, 6.9, 0.5, 4.2, 0.4, 0.9)
-  p.box(flat, '#cfc8b8', m, 9.6, 0.2, 1.3, 2.6, 0.3)
-  p.box(flat, '#cfc8b8', m, 10.1, 0.2, 2.3, 0.8, 0.28)
+  // Niche with a statue above the door
+  p.box(flat, '#cfc8b8', m, 9.6, 0.2, 1.7, 3.4, 0.24)
+  p.box(flat, '#a39b8a', m, 9.5, 0.3, 1.2, 2.8, 0.1)
+  p.box(flat, white, m, 9.2, 0.45, 0.46, 1.7, 0.3)
+  { let [x, z] = p.at(m, 0.48); flat.orb(white, x, 10.25, z, 0.2, 0.25, 0.2) }
+  p.box(flat, white, m, 11.4, 0.4, 2.1, 0.24, 0.5)
   for (let i = 0; i < 7; i++) p.box(flat, i % 2 ? '#b7b0a1' : '#c4bdad', m, 0.08 + i * 0.16, 2.3 + (6 - i) * 0.2, L + 1 - i * 0.2, 0.16, 0.6 + (i == 6 ? 1.4 : 0))
   for (let s of [-1.6, 1.6]) {
     p.box(flat, '#22252a', m + s, 1.25, 3.2, 0.07, 0.07, 2, 0)
     for (let j of [2.4, 3.2, 4]) p.box(flat, '#22252a', m + s, 0.7, j, 0.06, 1.2, 0.06)
   }
-  for (let i = 0; i < 5; i++) k.brick.box(brick, -205 + i * 15, 14.2, -104, 1.6, 3.6, 1.1)
+  // Rows of brick chimneys on the front and side ranges
+  let stacks = Array.from({ length: 5 }, (_, i) => [-205 + i * 15, -104]).concat([-96, -87, -79, -58, -52, -45].map((z) => [-124, z]), [-140, -156, -172].map((x) => [x, -52]))
+  for (let [x, z] of stacks) {
+    k.brick.box(brick, x, 14.4, z, 1.1, 4, 2.2)
+    flat.box(stone, x, 16.2, z, 1.4, 0.25, 2.5)
+    for (let o of [-0.6, 0, 0.6]) flat.cyl('#c0664c', x, 16.8, z + o, 0.17, 0.9, 0.14, 7)
+  }
   k.finish()
 }

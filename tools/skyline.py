@@ -47,15 +47,14 @@ R(1148, 218, 104, 112); R(1218, 146, 40, 184); R(1254, 168, 16, 162); [win(1152+
 tree(1290, 16)
 # RNCM
 R(1310, 236, 76, 94); R(1302, 256, 28, 44); grid(1334, 290, 50, 36, 6, 2, .18, .16); grid(1305, 260, 22, 36, 3, 2, .2, .2)
-# Grosvenor East and School of Art
-R(1396, 134, 52, 196); grid(1399, 140, 46, 186, 5, 11, .42, .38)
-for x in (1448, 1492): P((x, 330), (x, 244), (x+17, 208), (x+34, 244), (x+34, 330)); arch(x+8, 236, 18, 48); win(x+8, 296, 18, 18)
-R(1480, 256, 14, 74)
-# Manchester Met Business School and the Mancunian Way
-R(1538, 192, 90, 138)
-for i in range(9): W.append(f"M{1542+i*9.4:.1f} 198l4.2 3v88l-4.2 3z")
-grid(1542, 300, 82, 28, 7, 1, .3, .05)
-R(1616, 270, 84, 11); [R(x, 281, 7, 49) for x in (1640, 1676)]
+# Main Library: 1930s wing, tower and the fins of the extension
+R(1398, 236, 84, 94); [win(1405+i*11, 244, 5, 42) for i in range(7)]; grid(1402, 296, 76, 24, 12, 2, .4, .4)
+R(1484, 176, 22, 154); grid(1486, 180, 18, 22, 5, 2, .25, .15)
+R(1508, 232, 90, 98)
+for i in range(4): P((1511+i*22, 240), (1511+i*22, 206), (1520+i*22, 200), (1520+i*22, 240)); win(1523+i*22, 238, 3, 74); win(1508+i*22, 238, 2, 74)
+win(1512, 316, 82, 12)
+# City centre towers
+R(1622, 150, 24, 180); grid(1624, 156, 20, 168, 2, 14, .4, .4); R(1652, 206, 34, 124); grid(1654, 212, 30, 112, 3, 9, .4, .4); R(1688, 178, 22, 152); grid(1690, 184, 18, 140, 2, 12, .4, .4)
 svg = ('<svg viewBox="30 30 1670 300" preserveAspectRatio="xMinYMax meet" aria-hidden="true"><defs><g id="city"><path fill="currentColor" stroke="none" d="' + "".join(B) + '"/><path fill="var(--w)" stroke="none" d="' + "".join(W) + '"/></g></defs><use href="#city"/></svg>'
        '<svg class="lit" viewBox="30 30 1670 300" preserveAspectRatio="xMinYMax meet" aria-hidden="true"><use href="#city"/></svg>')
 p = pathlib.Path(__file__).parent.parent / "page.html"

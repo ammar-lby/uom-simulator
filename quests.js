@@ -14,17 +14,15 @@ export const guide = [
   ['National Graphene Institute', 296, 144.5, 'Andre Geim and Konstantin Novoselov isolated graphene in Manchester in 2004 and won the 2010 Nobel Prize in Physics.'],
   ['Nancy Rothwell Building', 396, 144.5, 'The engineering campus was named after Dame Nancy Rothwell, the first woman to lead the University.'],
   ['Alan Gilbert Learning Commons', -78, 17, 'A 24-hour study building that opened in 2012, named after the first President of the merged University.'],
-  ['Main Library', -36, -150, 'One of the UK’s National Research Libraries, with more than four million printed books and manuscripts across its sites.'],
+  ['Main Library', -36, -150, 'The Lime Grove front opened in the 1930s as the Arts Library. The red brick extension behind this entrance followed in 1981.'],
+  ['Christie Building', -30, -46, 'The University’s library from 1898, designed by Alfred Waterhouse and paid for by Richard Copley Christie, who also gave 75,000 books.'],
+  ['Beyer Building', 36, -40, 'Opened in 1887 for geology, zoology and botany. It is named after Charles Beyer, the locomotive engineer who left the money for it.'],
   ['Samuel Alexander Building', -106, -76, 'Opened in 1919 for the Faculty of Arts. In 2007 it was renamed after a philosophy professor who championed education for women.'],
   ['Students’ Union', -150, 21.5, 'The 1950s home of one of the largest students’ unions in the country, with music venues upstairs and down.'],
   ['Holy Name Church', -184, 48, 'Designed by Joseph Aloysius Hansom, who also gave his name to the Hansom cab. It opened in 1871.'],
   ['Manchester Academy', -239, 30, 'Opened in 1990. Nirvana, Radiohead and Oasis are among the bands that have played the Academy venues.'],
   ['Royal Northern College of Music', 366, 19.5, 'Formed in 1973 when Manchester’s two music colleges merged. Students give hundreds of public performances a year.'],
   ['Manchester Aquatics Centre', 440, 36.5, 'Built for the 2002 Commonwealth Games, with two 50-metre pools stacked one above the other.'],
-  ['Manchester School of Art', 557, -50, 'One of the oldest art schools in the country, founded in 1838. L. S. Lowry took classes here.'],
-  ['All Saints Park', 578, 15, 'The green heart of Manchester Met. All Saints Church stood here until the late 1940s.'],
-  ['Manchester Met Business School', 661, -112, 'The faceted glass building opened in 2012. Its folded panels bounce the sky back at you from every angle.'],
-  ['Mancunian Way', 728, 17, 'The city’s elevated motorway, opened in 1967. Oxford Road slips underneath it on the way into town.'],
   ['Contact', -307, -24, 'The tall chimneys ventilate the theatre naturally. Contact is known for putting young people in charge.'],
 ]
 const M = [
@@ -72,11 +70,11 @@ const M = [
     steps: [{ any: [[-40, 12], [32, 30], [-122, 37], [92, 28], [-166, 25]], say: 'Hand out umbrellas' }],
   },
   {
-    id: 'corridor', name: 'Oxford Road time trial', icon: '🚲', start: [-300, 46, -1.45], limit: 115, gold: 68, silver: 84, bike: true, gates: true,
-    brief: 'Ride the whole Oxford Road corridor, from the Academy to Manchester Met, one gate at a time.',
-    steps: Array.from({ length: 14 }, (_, i) => {
-      let x = -250 + i * 74
-      return { at: [x, roadZ(x) + (i % 2 ? 2.6 : -2.6)], r: 4.2, say: 'Gate ' + (i + 1) + ' of 14' }
+    id: 'corridor', name: 'Oxford Road time trial', icon: '🚲', start: [-300, 46, -1.45], limit: 92, gold: 52, silver: 66, bike: true, gates: true,
+    brief: 'Ride Oxford Road from the Academy to the edge of the city centre, one gate at a time.',
+    steps: Array.from({ length: 13 }, (_, i) => {
+      let x = -250 + i * 60
+      return { at: [x, roadZ(x) + (i % 2 ? 2.6 : -2.6)], r: 4.2, say: 'Gate ' + (i + 1) + ' of 13' }
     }),
   },
   {
@@ -92,11 +90,11 @@ export function quests(api) {
   const $ = (id) => document.getElementById(id)
   let save = { best: {}, medal: {}, seen: [] }
   try {
-    save = Object.assign(save, JSON.parse(localStorage.mcrCampus || '{}'))
+    save = Object.assign(save, JSON.parse(localStorage.mcrCampus2 || '{}'))
   } catch {}
   let store = () => {
     try {
-      localStorage.mcrCampus = JSON.stringify(save)
+      localStorage.mcrCampus2 = JSON.stringify(save)
     } catch {}
   }
   let run = null,

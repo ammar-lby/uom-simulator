@@ -13,9 +13,8 @@ import rothwell from './rothwell'
 import contact from './contact'
 import academy from './academy'
 import museum from './museum'
-import mancunian from './mancunian'
-import { businessSchool, brickPair, dalton, grosvenor, righton, rncm, aquatics, site } from './met'
-import shops, { terraceIds } from './shops'
+import { johnOwens, beyer, christie, schunck, coupland } from './oldquad'
+import { rncm, aquatics } from './rncm'
 import skyline from './skyline'
 export const registry = [
   { build: museum, name: 'Manchester Museum', ids: [79819877] },
@@ -24,6 +23,11 @@ export const registry = [
   { build: union, name: 'the Students’ Union', ids: [31303112] },
   { build: gilbert, name: 'the Learning Commons', ids: [216684105] },
   { build: library, name: 'the Main Library', ids: [1839028] },
+  { build: johnOwens, name: 'the John Owens Building', ids: [79714496] },
+  { build: beyer, name: 'the Beyer Building', ids: [217171535] },
+  { build: christie, name: 'the Christie Building', ids: [217170046] },
+  { build: schunck, name: 'the Schunck Building', ids: [217553942] },
+  { build: coupland, name: 'the Coupland Building', ids: [436868788] },
   { build: uniplace, name: 'University Place', ids: [354359689, 354359690] },
   { build: turing, name: 'the Alan Turing Building', ids: [334619210] },
   { build: holyname, name: 'Holy Name Church', ids: [79713960] },
@@ -34,13 +38,5 @@ export const registry = [
   { build: academy, name: 'Manchester Academy', ids: [172821403] },
   { build: rncm, name: 'the Royal Northern College of Music', ids: [79819312] },
   { build: aquatics, name: 'the Aquatics Centre', ids: [187024712] },
-  { build: grosvenor, name: 'the School of Art', ids: [1174037683, 1174037697] },
-  { build: righton, name: 'the Righton Building', ids: [136506106] },
-  { build: businessSchool, name: 'Manchester Met Business School', ids: [136506119] },
-  { build: brickPair, name: 'the John Dalton Building', ids: [1174022089, 1846107] },
-  { build: dalton, name: 'Dalton', ids: [1219775403] },
-  { build: shops, name: 'the shops', ids: terraceIds },
-  { build: site, name: 'All Saints', ids: [] },
-  { build: mancunian, name: 'the Mancunian Way', ids: [] },
   { build: skyline, name: 'the skyline', ids: [] },
 ]

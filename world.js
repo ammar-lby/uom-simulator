@@ -42,7 +42,7 @@ export function texture(c) {
 }
 // Things that switch off with distance: { o: object, x, z, r: radius, far }
 export const cullables = []
-export const reach = { far: 430, detail: 95 }
+export const reach = { far: 430, detail: 62 }
 export function cullable(o, far) {
   let g = o.geometry
   g.computeBoundingSphere()
@@ -51,7 +51,12 @@ export function cullable(o, far) {
   return o
 }
 export function cull(x, z) {
-  for (let c of cullables) c.o.visible = Math.hypot(c.x - x, c.z - z) - c.r < reach[c.far]
+  for (let c of cullables) {
+    let d = Math.hypot(c.x - x, c.z - z)
+    c.o.visible = d - c.r < reach[c.far]
+    // Nearest first, so hidden walls behind are skipped cheaply. Ground and sky use orders 1 and 2.
+    c.o.renderOrder = Math.min(0.99, Math.max(0, d - c.r * 0.7) / 600)
+  }
 }
 export const mat = new T.MeshLambertMaterial({
   vertexColors: true,
@@ -333,7 +338,7 @@ export function ground() {
       draw(r, '#fff3ce', 0.35)
       c.setLineDash([])
     }
-  for (let x of [0, 65, -121, 151, 322, 546, 672])
+  for (let x of [0, 65, -121, 151, 322])
     for (let z = -3; z <= 3; z += 1.4) {
       c.fillStyle = '#fdf6e2'
       c.fillRect(x - 2, z + roadZ(x), 4, 0.7)

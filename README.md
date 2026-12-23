@@ -1,10 +1,14 @@
-# Oxford Road
+# Manchester Simulator
 
 Created by Ammar Alnwylaty.
 
-Explore the University of Manchester's Oxford Road campus in 3D, all the way up to Manchester Met and the Mancunian Way. The streets and footprints come from OpenStreetMap. More than twenty landmarks are modelled from photos, including Manchester Museum and Alliance Manchester Business School. Take on eight missions from Fresher to Graduate, ride a bike, read the campus signs, find eight hidden bees and teleport between twenty-two locations.
+Explore the University of Manchester campus and Oxford Road in 3D. The streets and footprints come from OpenStreetMap. More than twenty landmarks are modelled from photos, including the Main Library, the Old Quadrangle, Manchester Museum and Alliance Manchester Business School. Take on eight missions from Fresher to Graduate, ride a bike, read the campus signs, find eight hidden bees and teleport between nineteen locations.
 
 ![Title screen](preview.png)
+
+![Main Library in the game](preview-library.jpg)
+
+![The Old Quadrangle in the game](preview-quad.jpg)
 
 ![Alliance Manchester Business School in the game](preview-ambs.jpg)
 
@@ -12,7 +16,7 @@ Explore the University of Manchester's Oxford Road campus in 3D, all the way up 
 
 ## Play offline
 
-Download [Oxford Road.html](dist/Oxford%20Road.html) with GitHub’s **Download raw file** button, then open it in a browser with WebGL 2 and hardware acceleration enabled. The game, map and fonts are all in that file.
+Download [Manchester Simulator.html](dist/Manchester%20Simulator.html) with GitHub’s **Download raw file** button, then open it in a browser with WebGL 2 and hardware acceleration enabled. The game, map and fonts are all in that file.
 
 | Action | Desktop |
 | --- | --- |
@@ -24,7 +28,7 @@ Download [Oxford Road.html](dist/Oxford%20Road.html) with GitHub’s **Download 
 | Missions | J |
 | Read a sign or take a photo | F |
 | Change camera | C switches between first and third person. Scroll to zoom in third person. R recentres. |
-| Teleport | T or M opens the map. Pick any of the 22 markers or press 1–9 for the first nine. |
+| Teleport | T or M opens the map. Pick any of the 19 markers or press 1–9 for the first nine. |
 | Pause and settings | P or Esc |
 
 On a touchscreen, use the left stick, swipe to look, tap Run to toggle sprinting, Bike to hop on or off, and Jump. Use the Teleport button to choose a destination. In the pause menu, change the time of day, look sensitivity, weather, camera or detail level. Detail is on Auto, which adjusts the picture size to keep the game smooth. The pause menu shows the frame rate and graphics chip.
@@ -41,10 +45,10 @@ The first bee is under Whitworth Arch. Green pins mark bees you’ve already fou
 | Open day guide | Lead four visitors who follow your footsteps |
 | Prospectus photographer | Frame and photograph four buildings |
 | Brolly rescue | Hand umbrellas to five soaked students in the rain |
-| Oxford Road time trial | Ride fourteen gates from the Academy to Manchester Met |
+| Oxford Road time trial | Ride thirteen gates from the Academy to the edge of the city centre |
 | Graduation day | Unlocks last, with cap, gown and confetti |
 
-Each timed mission has gold, silver and bronze times. Twenty-three black signs around campus fill the field guide.
+Each timed mission has gold, silver and bronze times. Twenty-one black signs around campus fill the field guide.
 
 ## Build
 
@@ -60,13 +64,13 @@ The build creates a standalone HTML file in the dist folder. It includes Three.j
 
 - `game.js` contains the simulation, controls, camera, map and trail.
 - `world.js` builds the ground and ordinary buildings and handles collisions.
-- `landmarks.js` models the Whitworth frontage, tower and Old Quadrangle.
+- `landmarks.js` models the Whitworth frontage, tower and arch.
 - `buildings/` holds one file per landmark, listed in `buildings/index.js`. `buildings/kit.js` has the shared brick and glass materials and wall tools.
 - `quests.js` holds the missions, field guide and ranks.
 - `life.js` draws the characters, street furniture, trees, bus and sky.
 - `page.html` contains the interface, styles and loading screen. `tools/skyline.py` redraws the loading-screen skyline.
 - `data.json` is the projected map. The origin is the front of Whitworth Arch. Coordinates are metres with +X roughly up Oxford Road towards the city and +Z across the road towards Brunswick Park. The maps are north-up.
-- `buildings/shops.js` places real shops at their addresses, with plain lettering and no logos.
+- `buildings/shops.js` draws the University Green shopfronts, with plain lettering and no logos.
 - `buildings/skyline.js` is distant backdrop, not real map data.
 - `bake.cjs` is optional. It rebuilds the map from an OpenStreetMap API 0.6 JSON extract named `map.json` using the box `-2.2415,53.4612,-2.2263,53.4722`. The included data.json is enough to build the game. Changes to the source map may require adjustments to the landmark IDs and locations.
 - `verify.cjs` plays the built game in local Chrome or Edge. A bot finishes every mission and checks every destination, bee and sign. Set `CHROME_PATH` if your browser is somewhere unusual.
@@ -75,7 +79,7 @@ The build creates a standalone HTML file in the dist folder. It includes Three.j
 
 ## Scope and credits
 
-This is an independent project, not affiliated with the University of Manchester or Manchester Metropolitan University. It is a stylised outdoor model with level terrain. It uses real footprints, path and road geometry. Building heights, façades and the placement of some scenery are artistic approximations. Traffic and pedestrians are decorative. The game does not model interiors or provide real-world navigation.
+This is an independent project, not affiliated with the University of Manchester. It is a stylised outdoor model with level terrain. It uses real footprints, path and road geometry. Building heights, façades and the placement of some scenery are artistic approximations. Traffic and pedestrians are decorative. The game does not model interiors or provide real-world navigation.
 
 Map database © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The derived data.json database is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The HTML includes licence notices for the supplied MIT campus toolkit geometry utilities, Three.js and the Barlow and Barlow Condensed typefaces.
 

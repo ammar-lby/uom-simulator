@@ -3,7 +3,7 @@
 const open = require('./tools/browser.cjs')
 const extra = `
 const G=1.5,free=(x,z)=>{for(const [a,b] of [[0,0],[.6,0],[-.6,0],[0,.6],[0,-.6]])if(solid(x+a,z+b))return false
- const E=-.476*x+.87944*z,S=-.87944*x-.476*z;return E<379&&E>-481&&S<432&&S>-716}
+ const E=-.476*x+.87944*z,S=-.87944*x-.476*z;return E<379&&E>-481&&S<432&&x<505}
 function route(x0,z0,x1,z1){ const key=(i,j)=>i*4096+j, I=Math.round(x0/G)+1024,J=Math.round(z0/G)+1024,A=Math.round(x1/G)+1024,B=Math.round(z1/G)+1024
  const from=new Map([[key(I,J),0]]),open=[[0,0,I,J]],push=(n)=>{open.push(n);let i=open.length-1;while(i){let p=(i-1)>>1;if(open[p][0]<=open[i][0])break;[open[p],open[i]]=[open[i],open[p]];i=p}},pop=()=>{let r=open[0],l=open.pop();if(open.length){open[0]=l;let i=0;for(;;){let c=2*i+1;if(c>=open.length)break;if(c+1<open.length&&open[c+1][0]<open[c][0])c++;if(open[i][0]<=open[c][0])break;[open[i],open[c]]=[open[c],open[i]];i=c}}return r}
  const cost=new Map([[key(I,J),0]]);let n=0
@@ -31,7 +31,7 @@ window.playMission=(id,sprint)=>{ const m=missions.find(m=>m.id==id);quest.start
   if(quest.run&&s.look&&!why){yaw=Math.atan2(pos.x-s.look[0],pos.z-s.look[2]);pitch=-.12;dist=zoom;for(let k=0;k<20;k++){update(1/60);ease(1/60)}ease(1/60);display();quest.act();if(quest.run&&quest.run.i==i)why='Photo rejected: '+$('toast').textContent}}
  const out=[id,why||$('resultTitle').textContent,quest.save.best[id]?.toFixed(1),'gold '+m.gold,'limit '+m.limit,quest.rank()];if(why)quest.stop();ride(false);return out}
 window.checkMoves=()=>{go(0);let a=pos.z;keys.add('KeyW');for(let i=0;i<60;i++)update(1/60);let w=a-pos.z;keys.clear();go(0);ride(true);keys.add('KeyW');keys.add('ShiftLeft');for(let i=0;i<60;i++)update(1/60);let b=29-pos.z;for(let i=0;i<240;i++)update(1/60);keys.clear();display();let r=[w.toFixed(1),b.toFixed(1),solid(pos.x,pos.z)];ride(false);leap();update(.05);return ['walk 1s',r[0],'bike 1s',r[1],'inside wall',r[2],'jump',jump>0]}
-window.perf=()=>{let out=[];for(const i of [0,2,12,18,20,21]){go(i);update(1/60);ease(1/60);display();out.push(destinations[i][0]+': '+renderer.info.render.calls+' draws, '+renderer.info.render.triangles+' triangles')}out.push('glError '+renderer.getContext().getError());return out}
+window.perf=()=>{let out=[];for(const i of [0,1,2,7,12,18]){go(i);update(1/60);ease(1/60);display();out.push(destinations[i][0]+': '+renderer.info.render.calls+' draws, '+renderer.info.render.triangles+' triangles')}out.push('glError '+renderer.getContext().getError());return out}
 window.ready=true`
 ;(async () => {
   let { browser, p, errors } = await open(

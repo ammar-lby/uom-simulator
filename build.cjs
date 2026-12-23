@@ -45,4 +45,4 @@ html = html
       '\n--></head>',
   )
 fs.mkdirSync('dist', { recursive: true })
-fs.writeFileSync('dist/Oxford Road.html', html)
+fs.writeFileSync('dist/Manchester Simulator.html', html)

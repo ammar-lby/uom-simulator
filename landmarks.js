@@ -400,32 +400,5 @@ export function landmarks() {
             0.024,
           )
   }
-  // Old quad rooflines
-  for (let [x, z, w, y, d] of [
-    [3, -71.6, 82, 15, 13],
-    [49.5, -40, 29, 15, 9],
-    [-35, -33, 29, 16, 14],
-  ]) {
-    if (x == 49.5) {
-      box(roof, x, 17, z, 16, 4, w)
-      continue
-    }
-    for (let s of [-1, 1])
-      box(
-        roof,
-        x,
-        y + 2.5,
-        z + (s * d) / 4,
-        w,
-        0.56,
-        Math.hypot(d / 2, 5),
-        s * Math.atan2(5, d / 2),
-      )
-  }
-  box(sand, 10.8, 8, -56.1, 10, 16, 6)
-  peak(10.8, 16, -53, 10, 6, 8)
-  window(10.8, 0, -53, 4.6, 5.7, 1)
-  for (let i of [-1, 0, 1]) window(10.8 + i * 2.2, 8, -52.95, 1.45, 7)
-  sign('JOHN OWENS BUILDING', 10.8, 6.6, -52.69, 6, 0.68)
   b.finish()
 }
