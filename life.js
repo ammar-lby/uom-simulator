@@ -1,0 +1,483 @@
+import {
+  T,
+  scene,
+  rand,
+  mesh,
+  canvas,
+  texture,
+  Batch,
+  pi,
+  TAU,
+  solid,
+  sign,
+  rect,
+  data,
+  roadZ,
+  mat,
+} from './world'
+export const sunlight = new T.DirectionalLight(0xffe1b4, 2.24),
+  skyLight = new T.HemisphereLight(0xfff8ff, 0xe2d0ff, 1.58)
+export function sky() {
+  scene.add(skyLight, sunlight, sunlight.target)
+  sunlight.castShadow = true
+  let sh = sunlight.shadow
+  Object.assign(sh.camera, {
+    left: -91,
+    right: 91,
+    top: 91,
+    bottom: -91,
+    near: 1,
+    far: 395,
+  })
+  sh.camera.updateProjectionMatrix()
+  sh.mapSize.set(2048, 2048)
+  sh.normalBias = 0.07
+  sh.bias = -0.00021
+  sh.radius = 2
+  let dome = new T.Mesh(
+    new T.SphereGeometry(560, 48, 28),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      uniforms: {
+        high: { value: new T.Color('#448dea') },
+        low: { value: new T.Color('#b9e9ff') },
+      },
+      vertexShader:
+        'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec3 dir; uniform vec3 high,low;void main(){
+ float y=normalize(dir).y;gl_FragColor=vec4(mix(low,high,floor(20.*smoothstep(-.05,.73,y))/20.),1.);
+ #include <colorspace_fragment>
+ }`,
+    }),
+  )
+  scene.add(dome)
+  scene.fog = new T.FogExp2('#d6ecff', 0.0062)
+  let cloud = new T.Group()
+  scene.add(cloud)
+  for (let i = 0; i < 29; i++) {
+    let c = canvas(512, 192),
+      a = i * 2.4
+    c.fillStyle = '#fff'
+    for (let j = 0; j < 21; j++) {
+      let x = 62 + rand() * 387,
+        r = (24 + rand() * 50) * (1 - (0.64 * Math.abs(x - 260)) / 200)
+      c.beginPath()
+      c.arc(x, 131 - r * 0.55, r, 0, TAU)
+      c.fill()
+    }
+    c.beginPath()
+    c.ellipse(253, 144, 246, 20, 0, 0, TAU)
+    c.fill()
+    let o = new T.Sprite(
+      new T.SpriteMaterial({
+        map: texture(c),
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.9,
+        fog: false,
+      }),
+    )
+    o.position.set(Math.sin(a) * 310, 24 + rand() * 188, Math.cos(a) * 310)
+    o.scale.set(132, 49, 1).multiplyScalar(0.55 + rand())
+    cloud.add(o)
+  }
+  return { dome, cloud }
+}
+export function scenery() {
+  let trees = [],
+    b = new Batch()
+  function tree(x, z, h) {
+    if (solid(x, z) || Math.abs(roadZ(x) - z) < 4.8) return
+    let color = [
+      '#7aad44',
+      '#539947',
+      '#579845',
+      '#7eb047',
+      '#94bb3e',
+      '#669e42',
+      '#bccc54',
+      '#eb9558',
+    ][~~(rand() * 8)]
+    let parts = new Batch()
+    parts.cyl('#794838', 0, 0.29, 0, 0.029, 0.58, 0.016, 7)
+    for (let j of [-1, 1])
+      parts.box(
+        '#764435',
+        j * 0.061,
+        0.414,
+        0,
+        0.018,
+        0.28,
+        0.025,
+        0,
+        0,
+        -j * 0.58,
+      )
+    for (let i = 0; i < 10; i++) {
+      let a = i * 2.4,
+        r = i < 7 ? 0.21 : 0.085,
+        y = i < 7 ? 0.6 + rand() * 0.19 : 0.84
+      parts.orb(
+        new T.Color(color).multiplyScalar(0.61 + y * 0.51 + rand() * 0.2),
+        Math.sin(a) * r,
+        y,
+        Math.cos(a) * r,
+        0.185 + rand() * 0.07,
+        0.21 + rand() * 0.07,
+        0.19 + rand() * 0.06,
+        rand(),
+        a,
+        0,
+      )
+    }
+    trees.push([parts, x, z, h])
+  }
+  // Reuse leafy crowns across the campus
+  let list = data.trees.concat([
+    [0.8, 41],
+    [-51, 41],
+    [-56, 14],
+    [-63, 13],
+    [47, 12],
+    [59, 11],
+    [-51, 29],
+    [69, 25],
+    [-95, 33],
+    [-129, 38],
+    [161, 31],
+    [-27, -48],
+    [34, -39],
+    [20, -26],
+  ])
+  for (let x = -328; x < 490; x += 10 + rand() * 12)
+    if (Math.abs(x) > 75) list.push([x, roadZ(x) + (rand() < 0.5 ? 10 : -10)])
+  for (let i = 0; i < 9; i++) tree(0, 40, 9)
+  let entries = list.filter(
+    ([x, z]) =>
+      Math.hypot(x + 25, z - 60) > 9 &&
+      Math.hypot(x + 9, z - 59) > 7 &&
+      !solid(x, z) &&
+      Math.abs(roadZ(x) - z) > 4.8 &&
+      !(x > -33 && x < 15 && z > 23 && z < 41),
+  )
+  trees.forEach(([parts], k) => {
+    let group = new T.Group(),
+      g = parts.finish(group).geometry,
+      L = entries.filter((v, i) => i % trees.length == k),
+      o = new T.InstancedMesh(g, mat, L.length)
+    L.forEach(([x, z], i) => {
+      let h = 6 + rand() * 5.4
+      if (z == 41) h = 13
+      if (Math.abs(x) < 50 && z < 0) h *= 0.78
+      let m = new T.Matrix4().makeRotationY(rand() * 6)
+      m.scale(new T.Vector3(h, h, h))
+      m.setPosition(x, 0, z)
+      o.setMatrixAt(i, m)
+    })
+    scene.add(o)
+    o.castShadow = o.receiveShadow = true
+  })
+  for (let [x, z] of entries) rect(x, z, 0.38, 0.38, 2.4)
+  let charcoal = '#32405b'
+  function lamp(x, z, flag) {
+    b.cyl(charcoal, x, 3.45, z, 0.096, 6.9, 0.064)
+    b.cyl(charcoal, x, 0.48, z, 0.19, 0.96, 0.15)
+    b.box(charcoal, x, 6.96, z, 0.2, 0.15, 1.15)
+    b.box('#fff5c5', x, 6.88, z, 0.19, 0.1, 1)
+    if (flag) {
+      b.box(charcoal, x + 0.69, 6.48, z, 1.62, 0.082, 0.085)
+      b.box('#572290', x + 0.76, 4.97, z, 1.27, 2.94, 0.068)
+      b.box('#ffc746', x + 0.76, 3.55, z, 1.27, 0.1, 0.092)
+      for (let s of [1, -1]) {
+        sign(
+          'M',
+          x + 0.76,
+          5.51,
+          z + s * 0.04,
+          1.17,
+          1.24,
+          '#572290',
+          '#fff',
+          s < 0 ? pi : 0,
+          scene,
+          'bold 126px Georgia',
+        )
+        sign(
+          '1824',
+          x + 0.76,
+          4.72,
+          z + s * 0.04,
+          1,
+          0.48,
+          '#572290',
+          '#ffd94c',
+          s < 0 ? pi : 0,
+          scene,
+          'bold 93px Georgia',
+        )
+      }
+    }
+  }
+  for (let x = -353; x < 490; x += 24) {
+    lamp(x, roadZ(x) - 6.2, Math.abs(x) < 215)
+    if (x % 3 == 1) lamp(x + 10, roadZ(x + 10) + 6, false)
+  }
+  for (let [x, z] of data.benches.concat([
+    [-14, -29],
+    [21, -32],
+    [31, 29],
+    [-30, 29],
+    [54, 39],
+    [-42, 53],
+    [-10, 57],
+    [-12, 12],
+    [28, 11],
+  ])) {
+    if (solid(x, z)) continue
+    for (let i = 0; i < 3; i++) {
+      b.box('#ae5d37', x, 0.5, z + i * 0.19, 2.6, 0.095, 0.17)
+      b.box('#c47846', x, 0.69 + i * 0.17, z - 0.07, 2.6, 0.15, 0.076)
+    }
+    for (let u of [-1, 1]) {
+      b.box(charcoal, x + u, 0.27, z + 0.16, 0.12, 0.54, 0.53)
+      b.box(charcoal, x + u, 0.67, z - 0.14, 0.14, 0.82, 0.12)
+    }
+  }
+  for (let [x, z, w] of [
+    [-3, 41, 14],
+    [-38, 36, 19],
+    [34, 34, 20],
+    [11, 55, 16],
+    [-27, 56, 12],
+    [22, -36, 12],
+    [-103, 8, 5],
+    [106, 33.5, 6],
+    [67, 34, 8],
+    [-12, -17, 7],
+  ]) {
+    for (let i = 0; i < w; i++) {
+      b.orb(
+        i % 3 ? '#609337' : '#7da037',
+        x + i - w / 2,
+        0.45,
+        z,
+        0.94,
+        0.48 + rand() * 0.48,
+        0.98,
+        0,
+        rand(),
+        0,
+      )
+      for (let j = 0; j < 3; j++)
+        b.orb(
+          ['#fff6df', '#ff8f90', '#eeb0ff'][j],
+          x + i - w / 2 + rand() * 0.6,
+          1 + rand() * 0.24,
+          z + 0.38,
+          0.119,
+          0.13,
+          0.115,
+        )
+    }
+  }
+  b.finish()
+  let bus = new T.Group()
+  scene.add(bus)
+  b = new Batch()
+  b.box('#ffc827', 0, 2.27, 0, 10.7, 4.05, 2.55)
+  for (let y of [1.64, 3.48]) {
+    b.box('#273656', 0, y, 0, 10.8, 1.34, 2.63)
+    for (let i = -4; i <= 4; i++)
+      for (let s of [-1, 1])
+        b.box('#53718d', i * 1.12, y, s * 1.32, 1.02, 1.12, 0.03)
+  }
+  for (let x of [-3.5, 3.6])
+    for (let s of [-1, 1]) {
+      b.orb('#242739', x, 0.54, s * 1.22, 0.61, 0.61, 0.24)
+      b.orb('#cccddd', x, 0.54, s * 1.4, 0.32, 0.32, 0.1)
+    }
+  for (let s of [-1, 1]) {
+    b.box('#30304b', 3.27, 1.22, s * 1.325, 1.37, 1.95, 0.093)
+    b.box('#525674', 3.27, 1.22, s * 1.389, 0.035, 1.95, 0.04)
+    b.box('#ffecab', 5.38, 0.62, s * 0.88, 0.13, 0.24, 0.47)
+    b.box('#29273e', 5.38, 0.33, 0, 0.11, 0.18, 2.52)
+  }
+  b.finish(bus).castShadow = false
+  sign(
+    '42   Piccadilly',
+    5.42,
+    2.85,
+    0,
+    2.45,
+    0.5,
+    '#222135',
+    '#ffca37',
+    pi / 2,
+    bus,
+  )
+  return bus
+}
+export function bee() {
+  let b = new Batch()
+  for (let i = -2; i <= 2; i++)
+    b.cyl(
+      i % 2 ? '#372442' : '#ffb616',
+      0,
+      i * 0.155,
+      0,
+      0.41 - i * i * 0.03,
+      0.157,
+      0.41 - i * i * 0.03,
+      12,
+    )
+  for (let i of [-1, 1]) {
+    b.orb('#fff9e1', i * 0.4, 0.21, -0.09, 0.31, 0.41, 0.1, 0, 0, -i * 0.58)
+    b.orb('#382845', i * 0.13, 0.27, 0.324, 0.053, 0.067, 0.045)
+    b.orb('#ffca20', 0, i * 0.38, 0, 0.27, 0.095, 0.27)
+  }
+  let token = b.finish()
+  token.castShadow = false
+  return token
+}
+export const colors = [
+    '#743fbd',
+    '#ef784c',
+    '#3f8db7',
+    '#229376',
+    '#ffc842',
+    '#ed7397',
+  ],
+  skins = ['#ffdaa5', '#edac76', '#c78351', '#965435', '#623425'],
+  hair = ['#402938', '#251e32', '#934d32', '#e9af55', '#974370']
+export function person(style, extra = true) {
+  let root = new T.Group(),
+    torso = new T.Group(),
+    arms = [],
+    legs = []
+  scene.add(root)
+  root.add(torso)
+  let b = new Batch(),
+    skin = skins[style[1]],
+    top = colors[style[0]],
+    h = hair[style[2]],
+    navy = '#27314f'
+
+  // Stepped silhouette, two-tone fringe and embroidered bee backpack.
+  const box = (...args) => b.box(...args)
+  box(top, 0, 1.02, 0, 0.55, 0.61, 0.45)
+  box(top, 0, 1.25, 0, 0.61, 0.19, 0.5)
+  box(new T.Color(top).multiplyScalar(0.73), 0, 0.75, 0, 0.56, 0.084, 0.46)
+  box(skin, 0, 1.63, 0, 0.609, 0.535, 0.536)
+  box(skin, 0, 1.379, 0, 0.456, 0.092, 0.473)
+  box(h, 0, 1.928, -0.023, 0.681, 0.193, 0.664)
+  box(h, 0, 2.032, -0.023, 0.527, 0.073, 0.51)
+  box(h, 0, 1.691, -0.245, 0.654, 0.384, 0.19)
+  let hi = new T.Color(h).multiplyScalar(1.68)
+  for (let s of [-1, 1]) {
+    box(h, 0.283 * s, 1.772, -0.013, 0.112, 0.28, 0.54)
+    box(hi, 0.284 * s, 1.755, -0.341, 0.078, 0.124, 0.01)
+    box(skin, s * 0.319, 1.552, -0.001, 0.071, 0.126, 0.125)
+    box('#311c39', s * 0.135, 1.594, 0.273, 0.057, 0.093, 0.018)
+    box('#fffbe5', s * 0.134, 1.617, 0.284, 0.027, 0.027, 0.01)
+    box('#df856b', s * 0.221, 1.519, 0.272, 0.084, 0.046, 0.014)
+    box('#fff2cc', s * 0.078, 1.181, 0.262, 0.025, 0.169, 0.022)
+    box('#492a51', s * 0.194, 1.098, 0.241, 0.063, 0.452, 0.055)
+    box(top, s * 0.314, 1.244, 0, 0.151, 0.139, 0.237)
+  }
+  box(navy, 0, 1.486, 0.273, 0.093, 0.021, 0.02)
+  for (let i = -2; i <= 2; i++) {
+    box(
+      h,
+      i * 0.109,
+      1.819,
+      0.273,
+      0.112,
+      [0.192, 0.139, 0.07, 0.165, 0.194][i + 2],
+      0.081,
+    )
+    box(
+      i % 2 ? h : hi,
+      i * 0.103,
+      1.86,
+      -0.355,
+      0.103,
+      i % 2 ? 0.12 : 0.063,
+      0.012,
+    )
+  }
+  if (style[3] == 1) {
+    box(h, 0, 1.488, -0.236, 0.64, 0.32, 0.238)
+    box(h, 0, 2.117, -0.198, 0.327, 0.222, 0.342)
+    box(top, 0, 2.044, -0.202, 0.359, 0.07, 0.351)
+    box(h, 0, 2.24, -0.19, 0.217, 0.086, 0.238)
+  }
+  if (style[3] == 2) {
+    box(top, 0, 1.987, -0.03, 0.717, 0.185, 0.684)
+    box(top, 0, 2.089, -0.03, 0.588, 0.076, 0.558)
+    box(top, 0, 1.916, 0.39, 0.675, 0.068, 0.292)
+    box('#fff7df', 0, 2.004, 0.315, 0.136, 0.093, 0.017)
+    box('#ffbf32', 0, 2.15, -0.013, 0.081, 0.04, 0.082)
+  }
+  if (extra) {
+    box(top, 0, 1.263, -0.202, 0.578, 0.17, 0.229)
+    box('#482758', 0, 1.028, -0.314, 0.494, 0.558, 0.248)
+    box('#ffac30', 0, 1.04, -0.341, 0.446, 0.487, 0.245)
+    box('#e5792a', 0, 0.912, -0.466, 0.36, 0.151, 0.04)
+    box('#ffcf42', 0, 0.963, -0.49, 0.364, 0.047, 0.012)
+    for (let s of [-1, 1])
+      box('#fffbea', s * 0.066, 1.185, -0.473, 0.088, 0.078, 0.018)
+    for (let i = -2; i <= 2; i++)
+      box(
+        i % 2 ? '#ffc533' : '#392449',
+        i * 0.036,
+        1.128,
+        -0.475,
+        0.036,
+        Math.abs(i) == 2 ? 0.05 : 0.097,
+        0.025,
+      )
+  }
+  b.finish(torso).castShadow = false
+  for (let s of [-1, 1]) {
+    let arm = new T.Group(),
+      leg = new T.Group()
+    torso.add(arm, leg)
+    arms.push(arm)
+    legs.push(leg)
+    arm.position.set(s * 0.313, 1.22, 0)
+    leg.position.set(s * 0.137, 0.753, 0)
+    b = new Batch()
+    b.box(top, 0, -0.192, 0, 0.186, 0.459, 0.224)
+    b.box(skin, 0, -0.477, 0.017, 0.16, 0.162, 0.178)
+    b.finish(arm).castShadow = false
+    b = new Batch()
+    b.box(navy, 0, -0.294, 0, 0.22, 0.62, 0.222)
+    b.box('#f8f2e6', 0, -0.642, 0.045, 0.214, 0.175, 0.348)
+    b.box(navy, 0, -0.712, 0.044, 0.218, 0.04, 0.355)
+    b.finish(leg).castShadow = false
+  }
+  let blob = mesh(
+    new T.CircleGeometry(0.44, 16).rotateX(-pi / 2),
+    new T.MeshBasicMaterial({
+      color: 0x36223c,
+      transparent: true,
+      opacity: 0.26,
+    }),
+    root,
+  )
+  blob.castShadow = false
+  blob.position.y = 0.022
+  root.userData.pose = (t, rate, jump = 0) => {
+    let a = Math.sin(t) * rate
+    torso.position.y = 0.041 * Math.abs(Math.sin(t)) * rate + jump
+    torso.rotation.x = 0.12 * rate
+    torso.position.z = -0.09 * rate
+    for (let i = 0; i < 2; i++) {
+      let f = i ? -1 : 1
+      arms[i].rotation.x = f * (jump ? 0.93 : a * 0.82)
+      legs[i].rotation.x = -f * (jump ? 0.46 : a * 0.76)
+    }
+  }
+  return root
+}

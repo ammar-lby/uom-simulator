@@ -1,0 +1,929 @@
+import {
+  T,
+  data,
+  scene,
+  buildings,
+  ground,
+  canvas,
+  rand,
+  pi,
+  TAU,
+  solid,
+  collide,
+  roadZ,
+} from './world'
+import { landmarks } from './landmarks'
+import {
+  sunlight,
+  skyLight,
+  sky,
+  scenery,
+  bee,
+  person,
+  colors,
+  skins,
+  hair,
+} from './life'
+const $ = (id) => document.getElementById(id),
+  view = $('view'),
+  show = (id, state) => ($(id).hidden = !state)
+const fine = matchMedia('(pointer:fine)')
+let pixels = 1,
+  sensitivity = 1,
+  lockMouse = true,
+  firstPerson = false,
+  zoom = 5.8
+try {
+  let prefs = JSON.parse(localStorage.mcrControls || '{}')
+  pixels = prefs.pixels ?? 1
+  sensitivity = prefs.sensitivity ?? 1
+  lockMouse = prefs.lockMouse ?? true
+  zoom = prefs.zoom ?? 5.8
+} catch {}
+function savePrefs() {
+  try {
+    localStorage.mcrControls = JSON.stringify({
+      pixels,
+      sensitivity,
+      lockMouse,
+      zoom,
+    })
+  } catch {}
+}
+let renderer = new T.WebGLRenderer({
+  canvas: view,
+  antialias: false,
+  alpha: false,
+  powerPreference: 'high-performance',
+})
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = T.PCFSoftShadowMap
+renderer.shadowMap.autoUpdate = false
+let camera = new T.PerspectiveCamera(55, 1, 0.08, 700),
+  clock = 0,
+  aspect = 1,
+  state = 'menu',
+  time = 0
+let { cloud, dome } = sky()
+buildings()
+landmarks()
+let base = ground(),
+  bus = scenery()
+let style = [0, 1, 0, 0],
+  found = new Set()
+try {
+  style = JSON.parse(localStorage.mcrLook || 'null') || style
+  found = new Set(JSON.parse(localStorage.mcrBees || '[]'))
+} catch {}
+let actor = person(style),
+  pos = new T.Vector3(0, 0, 29),
+  yaw = 0,
+  pitch = 0.065,
+  speed = 0,
+  vy = 0,
+  jump = 0,
+  phase = 0,
+  dist = 5.8,
+  face = pi
+let crowd = []
+for (let i = 0; i < 24; i++) {
+  let o = person([i % 6, i % 5, (i * 3) % 5, i % 3], false),
+    s = 0.76 + rand() * 0.16
+  o.scale.setScalar(s)
+  crowd.push({
+    o,
+    offset: i < 16 ? i * 24 - 155 : i * 6,
+    dir: i % 2 ? 1 : -1,
+    rate: 1 + rand() * 0.54,
+  })
+}
+let stops = [
+  ['Whitworth Arch', 0, -4, 0, 28, 0],
+  ['Old Quadrangle', 11, -35, 7, -22, -0.2985],
+  ['Manchester Museum', 48, 10, 32, 13, -1.3854],
+  ['University Place', 116, 29, 98, 28, -1.6263],
+  ['Brunswick Park', 44, 59, 27, 57, -1.688],
+  ['Kilburn Building', 186, 32, 166, 29, -1.72],
+  ['Students’ Union', -180, 23, -161, 22, 1.6234],
+  ['Main Library', -46, -147, -46, -130, 0],
+]
+// Extra destinations do not change the original eight-bee save format.
+const destinations = stops.concat([
+  ['Alan Gilbert Learning Commons', -90, 16, -88, 32, 0.124],
+  ['Holy Name Church', -194, 49, -190, 38, Math.PI - 0.02],
+  ['Manchester Academy', -268, 27, -267, 43, 0.06],
+  ['Alan Turing Building', 174, 200, 175, 192, Math.PI],
+])
+let tokens = stops.map(([name, x, z], i) => {
+  let o = bee()
+  o.scale.setScalar(1.22)
+  o.position.set(x, 1.45, z)
+  o.visible = false
+  return o
+})
+let lightAt = new T.Vector3(999, 0, 999)
+function shadow(x, z) {
+  if (Math.hypot(x - lightAt.x, z - lightAt.z) < 38) return
+  lightAt.set(x, 0, z)
+  sunlight.target.position.copy(lightAt)
+  sunlight.position
+    .copy(lightAt)
+    .add(time === 1 ? new T.Vector3(-105, 61, 92) : new T.Vector3(-68, 112, 84))
+  renderer.shadowMap.needsUpdate = true
+}
+function resize() {
+  aspect = innerWidth / innerHeight
+  camera.aspect = aspect
+  const target = [216, 344, 640][pixels]
+  const scale = Math.min(
+    devicePixelRatio,
+    target / Math.min(innerHeight, innerWidth),
+    1280 / Math.max(innerWidth, innerHeight),
+  )
+  renderer.setPixelRatio(1)
+  renderer.setSize(
+    Math.round(innerWidth * scale),
+    Math.round(innerHeight * scale),
+    false,
+  )
+  camera.updateProjectionMatrix()
+}
+resize()
+addEventListener('resize', resize)
+function display() {
+  let fov = 55
+  if (state == 'menu') {
+    actor.visible = false
+    let t = clock * 0.11,
+      pan = Math.sin(t)
+    if (aspect > 1) {
+      camera.position.set(-25 + pan * 3, 7 + Math.sin(t * 0.7), 60)
+      camera.lookAt(-11 - aspect * 4.9, 18, 1)
+      fov = 60
+    } else {
+      camera.position.set(-19, 4, 55)
+      camera.lookAt(2, 10, 3)
+      fov = 78
+    }
+    shadow(0, 0)
+  } else if (state == 'custom') {
+    actor.visible = true
+    actor.position.set(0, 0, 29)
+    actor.rotation.y = -0.23 + Math.sin(clock) * 0.19
+    actor.userData.pose(clock, 0.04)
+    let tall = aspect <= 1
+    camera.position.set(0, 1.24, tall ? 32.9 : 32.4)
+    camera.lookAt(tall ? 0 : (-1.13 * aspect) / 1.7, tall ? -0.33 : 1.05, 29)
+    fov = tall ? 80 : 46
+    shadow(0, 0)
+  } else {
+    actor.visible = !firstPerson && dist > 1.15
+    actor.position.copy(pos)
+    actor.rotation.y = face
+    actor.userData.pose(phase, speed, jump)
+    let h = 1.74 + jump * 0.62,
+      co = Math.cos(pitch)
+    camera.position.set(
+      pos.x + Math.sin(yaw) * dist * co,
+      h + Math.sin(pitch) * dist,
+      pos.z + Math.cos(yaw) * dist * co,
+    )
+    if (firstPerson) {
+      camera.position.set(pos.x, 1.69 + jump, pos.z)
+      camera.rotation.set(-pitch, yaw, 0, 'YXZ')
+    } else camera.lookAt(pos.x, h, pos.z)
+    fov =
+      (aspect < 1 ? 79 : firstPerson ? 74 : 62) + Math.max(0, speed - 0.6) * 11
+    shadow(pos.x, pos.z)
+  }
+  camera.fov = fov
+  camera.clearViewOffset()
+  if (state != 'menu' && state != 'custom' && !firstPerson) {
+    let frac = aspect < 1 ? 0.17 : 0.091
+
+    let shift =
+      Math.min(0.178, 2 * Math.tan((fov * pi) / 360) * aspect * frac) *
+      Math.min(1, dist / 4)
+    let sx = Math.cos(yaw) * shift * dist,
+      sz = -Math.sin(yaw) * shift * dist
+    if (
+      !solid(camera.position.x + sx, camera.position.z + sz, camera.position.y)
+    ) {
+      camera.position.x += sx
+      camera.position.z += sz
+      camera.lookAt(pos.x + sx * 0.53, 1.74 + jump * 0.62, pos.z + sz * 0.53)
+    }
+  }
+  camera.updateProjectionMatrix()
+  cloud.position.copy(camera.position)
+  cloud.rotation.y = clock * 0.003
+  dome.position.copy(camera.position)
+  for (let [i, { o, offset, dir, rate }] of crowd.entries()) {
+    let x =
+      i < 16
+        ? ((((offset + dir * clock * rate + 18000) % 360) + 360) % 360) - 170
+        : 8 + Math.sin(clock * 0.044 + offset) * 24
+    let z =
+      i < 16
+        ? roadZ(x) + (i % 4 < 2 ? -1 : 1) * (6.95 + (i % 3) * 0.43)
+        : -18 - (i % 3) * 9.2
+    o.position.set(x, 0, z)
+    o.visible =
+      Math.hypot(x - camera.position.x, z - camera.position.z) < 105 &&
+      !solid(x, z)
+    o.rotation.y =
+      ((i < 16 ? dir : Math.sign(Math.cos(clock * 0.044 + offset))) * pi) / 2
+    o.userData.pose(clock * 3.2 * rate, 0.56)
+  }
+  let x = ((clock * 8.8 + 348) % 575) - 330
+  bus.position.set(x, 0, roadZ(x) - 1.99)
+  bus.rotation.y = x < 0 ? 0.058 : x < 60 ? 0.033 : -0.033
+  bus.visible =
+    Math.hypot(x - pos.x, bus.position.z - pos.z) > 5 || state == 'menu'
+  for (let [i, o] of tokens.entries()) {
+    o.visible = state == 'play' && !found.has(i)
+    o.rotation.y = clock * 1.95
+    o.position.y = 1.68 + 0.22 * Math.sin(clock * 3 + i)
+    o.rotation.z = 0.18 * Math.sin(clock * 3 + i)
+  }
+  renderer.render(scene, camera)
+}
+
+let audio,
+  muted = true
+function tone(f, d = 0.15, delay = 0, vol = 0.065) {
+  if (!audio || muted) return
+  let t = audio.currentTime + delay,
+    o = audio.createOscillator(),
+    v = audio.createGain()
+  o.frequency.value = f
+  o.type = 'sine'
+  o.connect(v)
+  v.connect(audio.destination)
+  v.gain.setValueAtTime(0.0001, t)
+  v.gain.exponentialRampToValueAtTime(vol, t + 0.012)
+  v.gain.exponentialRampToValueAtTime(0.0001, t + d)
+  o.start(t)
+  o.stop(t + d + 0.05)
+}
+function soundIcon() {
+  $('sound').innerHTML =
+    '<svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path d="' +
+    (muted
+      ? 'M16 10L21 15M21 10L16 15'
+      : 'M16 9Q19 12 16 15M19 5Q25 12 19 19') +
+    '"/></svg>'
+  $('sound').title = muted ? 'Enable sound' : 'Mute sound'
+}
+soundIcon()
+$('sound').onclick = () => {
+  audio ??= new AudioContext()
+  audio.resume()
+  muted = !muted
+  soundIcon()
+  tone(523)
+  tone(784, 0.24, 0.08)
+}
+$('full').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {
+    $('full').hidden = true
+  }
+}
+if (!document.fullscreenEnabled) show('full', false)
+
+let returning = 'play',
+  velocity = new T.Vector2(),
+  zoomTarget = zoom
+let keys = new Set(),
+  joy = [0, 0],
+  drag = null,
+  running = false,
+  timeout,
+  lastStep = -1
+function toast(msg) {
+  clearTimeout(timeout)
+  $('toast').textContent = msg
+  show('toast', true)
+  timeout = setTimeout(() => show('toast', false), 3500)
+}
+function score() {
+  $('score').innerHTML =
+    '<svg viewBox="0 0 32 28" style="height:26px;width:31px"><ellipse fill="white" cx="10" cy="10" rx="6" ry="8"/><ellipse fill="white" cx="22" cy="10" rx="6" ry="8"/><ellipse fill="#ffc629" cx="16" cy="17" rx="13" ry="9"/><path d="M10 10Q5 16 10 24M16 9Q11 17 16 25" stroke-width="3"/><circle cx="22" cy="16" r="1"/></svg>' +
+    found.size +
+    ' / 8'
+  $('score').title = 'Bee trail'
+}
+score()
+function resetInput() {
+  keys.clear()
+  velocity.set(0, 0)
+  joy = [0, 0]
+  drag = null
+  running = false
+  $('nub').style.transform = ''
+  $('run').style.background = ''
+}
+function mode(s) {
+  if (s === 'atlas')
+    returning = state === 'menu' ? 'menu' : state === 'pause' ? 'pause' : 'play'
+  if (s !== 'play' && document.pointerLockElement === view)
+    document.exitPointerLock()
+  show('toast', false)
+
+  resetInput()
+  state = s
+  for (let id of ['menu', 'custom', 'atlas', 'pause']) show(id, id == s)
+  for (let id of ['shade', 'footer']) show(id, s == 'menu')
+  show('top', s == 'menu' || s == 'play')
+  show('pauseBtn', s == 'play')
+  show('hud', s == 'play')
+  if (s == 'play') {
+    view.focus()
+    drawMap()
+    label()
+  }
+  if (s == 'atlas') atlas()
+  if (s == 'custom') editor()
+  tone(446, 0.11)
+}
+function editor() {
+  $('picks').replaceChildren()
+  ;[colors, skins, hair, ['Short', 'Bun', 'Cap']].forEach((list, k) => {
+    let el = document.createElement('div')
+    el.className = 'pick'
+    el.textContent = ['Hoodie', 'Skin tone', 'Hair colour', 'Style'][k]
+    let row = document.createElement('div')
+    row.className = 'row'
+    el.append(row)
+    list.forEach((color, i) => {
+      let btn = document.createElement('button')
+      if (k < 3) btn.style.background = color
+      else {
+        btn.innerText = color
+        btn.className = 'label'
+      }
+      btn.setAttribute('aria-label', el.firstChild.textContent + ' ' + (i + 1))
+      btn.setAttribute('aria-pressed', style[k] === i)
+      if (style[k] === i) btn.classList.add('selected')
+      btn.onclick = () => {
+        style[k] = i
+        scene.remove(actor)
+        actor.traverse((o) => {
+          if (o.geometry) o.geometry.dispose()
+        })
+        actor = person(style)
+        editor()
+        tone(560)
+        try {
+          localStorage.mcrLook = JSON.stringify(style)
+        } catch {}
+      }
+      row.append(btn)
+    })
+    $('picks').append(el)
+  })
+}
+function go(i) {
+  let [name, x, z, u, v, a] = destinations[i]
+  pos.set(u, 0, v)
+  yaw = a
+  face = pi + yaw
+  pitch = i === 0 ? 0.056 : i >= 8 ? 0.012 : 0.14
+  dist = zoom
+  vy = jump = speed = 0
+  mode('play')
+  toast('Teleported to ' + name)
+  tone(659, 0.17, 0.08)
+  tone(988, 0.26, 0.15)
+  view.animate([{ opacity: 0.22 }, { opacity: 1 }], {
+    duration: 260,
+    easing: 'ease-out',
+  })
+  capture()
+}
+$('play').onclick = () => {
+  mode('play')
+  capture()
+  toast(
+    found.size == 8
+      ? 'Bee trail complete! Explore freely.'
+      : found.size || pos.z != 29
+        ? 'Find the golden bees marked on your map.'
+        : 'Find the eight bees. The first is under the arch.',
+  )
+}
+$('edit').onclick = () => mode('custom')
+$('done').onclick = () => mode('menu')
+$('home').onclick = () => mode('menu')
+$('pauseBtn').onclick = () => mode('pause')
+$('reset').onclick = () => go(0)
+function resume() {
+  mode('play')
+  capture()
+}
+function closeAtlas() {
+  if (returning == 'play') resume()
+  else mode(returning)
+}
+$('resume').onclick = resume
+$('closeMap').onclick = closeAtlas
+$('startTravel').onclick =
+  $('warp').onclick =
+  $('pauseTravel').onclick =
+    () => mode('atlas')
+$('score').onclick = $('mapBtn').onclick = () => mode('atlas')
+$('time').onclick = () => {
+  time = (time + 1) % 3
+  $('time').textContent = 'Light · ' + ['Day', 'Sunset', 'Dusk'][time]
+  let [top, low, sun, hemi, power] = [
+    ['#448dea', '#b9e9ff', '#ffe1b4', '#fff8ff', 1.92],
+    ['#a38be0', '#ffcb91', '#ff9955', '#ffbfcb', 1.4],
+    ['#312f73', '#a685ce', '#b9aeff', '#858ed1', 1],
+  ][time]
+  dome.material.uniforms.high.value.set(top)
+  dome.material.uniforms.low.value.set(low)
+  scene.fog.color.set(time ? low : '#d6ecff')
+  skyLight.color.set(hemi)
+  skyLight.groundColor.set(time ? top : '#efdbff')
+  skyLight.intensity = power
+  sunlight.color.set(sun)
+  sunlight.intensity = time == 2 ? 0.8 : 2.03
+  lightAt.x = 999
+  resume()
+}
+const chart = canvas(4096),
+  orient = -2.067,
+  scale = 4096 / 1600
+chart.drawImage(base, 0, 0)
+chart.translate(2048, 2048)
+chart.scale(scale, scale)
+for (let { r } of data.b) {
+  chart.beginPath()
+  for (let ring of r) {
+    for (let p of ring) chart.lineTo(...p)
+    chart.closePath()
+  }
+  chart.fillStyle = '#ad93c1'
+  chart.fill('evenodd')
+  chart.lineWidth = 0.89
+  chart.strokeStyle = '#f9f0df'
+  chart.stroke()
+}
+const mark = (x, z) => [
+  480 + 1.48 * (-0.476 * x + 0.87944 * z),
+  480 + 1.48 * (-0.87944 * x - 0.476 * z),
+]
+function drawMap(big = false) {
+  let c = $(big ? 'map' : 'mini').getContext('2d'),
+    w = c.canvas.width,
+    s = big ? 1.48 : 2.52,
+    ox = big ? 0 : pos.x,
+    oz = big ? 0 : pos.z
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.fillStyle = '#e8decf'
+  c.fillRect(0, 0, w, w)
+  c.translate(w * 0.5, w * 0.5)
+  c.rotate(orient)
+  c.scale(s, s)
+  c.translate(-ox, -oz)
+  c.drawImage(chart.canvas, -800, -800, 1600, 1600)
+  function dot(x, z, r, bg, line = '#fff') {
+    c.beginPath()
+    c.arc(x, z, r, 0, TAU)
+    c.fillStyle = bg
+    c.fill()
+    c.lineWidth = 1.6
+    c.strokeStyle = line
+    c.stroke()
+  }
+  ;(big ? destinations : stops).forEach(([name, x, z], i) => {
+    if (!big && found.has(i)) return
+    if (!big) {
+      let r = Math.hypot(x - ox, z - oz)
+      if (r > 67) {
+        x = ox + ((x - ox) * 67) / r
+        z = oz + ((z - oz) * 67) / r
+      }
+    }
+    dot(
+      x,
+      z,
+      big ? 12.5 : 4.5,
+      big
+        ? selected === i
+          ? '#e07a11'
+          : i >= 8
+            ? '#58516e'
+            : found.has(i)
+              ? '#268458'
+              : '#7036c7'
+        : '#ffca29',
+      big ? '#fff' : '#653c39',
+    )
+    if (big) {
+      c.save()
+      c.translate(x, z)
+      c.rotate(-orient)
+      c.fillStyle = 'white'
+      c.font = '17px Body'
+      c.textAlign = 'center'
+      c.fillText(i + 1, 0, 5)
+      c.restore()
+    }
+  })
+  let far =
+    big && Math.max(...mark(pos.x, pos.z).map((a) => Math.abs(a - 480))) / 458
+  c.translate(pos.x / Math.max(1, far), pos.z / Math.max(1, far))
+  c.rotate(yaw)
+  c.beginPath()
+  c.moveTo(0, -10)
+  c.lineTo(7, 7)
+  c.lineTo(0, 4.7)
+  c.lineTo(-7, 7)
+  c.closePath()
+  c.fillStyle = '#e94c67'
+  c.fill()
+  c.strokeStyle = '#fff'
+  c.lineWidth = 1.6
+  c.stroke()
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.fillStyle = '#38215c'
+  c.font = '26px Body'
+  c.textAlign = 'center'
+  c.fillText('N', w / 2, 34)
+  if (big) {
+    c.save()
+    c.translate(371, 248)
+    c.rotate(1.11)
+    c.font = '14px Body'
+    c.fillStyle = 'white'
+    c.lineWidth = 2
+    c.strokeStyle = '#655770'
+    c.strokeText('OXFORD ROAD', 0, 0)
+    c.fillText('OXFORD ROAD', 0, 0)
+    c.restore()
+  }
+}
+let selected = -1
+function atlas() {
+  selected = -1
+  drawMap(true)
+  let list = $('places')
+  list.innerHTML =
+    '<p>Pick a destination or press 1–9. Green means you’ve collected the bee.</p>'
+  for (let [i, stop] of destinations.entries()) {
+    let btn = document.createElement('button')
+    btn.innerHTML = '<b>' + (i + 1) + '</b>' + stop[0]
+    btn.className = i >= 8 ? 'extra' : found.has(i) ? 'found' : ''
+    btn.onfocus = btn.onpointerenter = () => {
+      selected = i
+      drawMap(true)
+    }
+    btn.onpointerleave = () => {
+      selected = -1
+      drawMap(true)
+    }
+    btn.onclick = () => go(i)
+    list.append(btn)
+  }
+  if (found.size == 8) {
+    let b = document.createElement('button')
+    b.textContent = 'Play bee trail again'
+    b.onclick = () => {
+      found.clear()
+      score()
+      try {
+        localStorage.mcrBees = '[]'
+      } catch {}
+      go(0)
+    }
+    list.append(b)
+  }
+}
+$('map').onclick = (e) => {
+  let r = $('map').getBoundingClientRect(),
+    w = Math.min(r.width, r.height),
+    x = ((e.clientX - r.x - r.width / 2) * 960) / w + 480,
+    y = ((e.clientY - r.y - r.height / 2) * 960) / w + 480
+  let d = 30,
+    k = -1
+  destinations.forEach(([, u, v], i) => {
+    let [a, b] = mark(u, v),
+      m = Math.hypot(a - x, b - y)
+    if (m < d) {
+      k = i
+      d = m
+    }
+  })
+  if (k >= 0) go(k)
+}
+function label() {
+  let d = 33,
+    name = Math.abs(pos.z - roadZ(pos.x)) < 16 ? 'Oxford Road' : 'Manchester'
+  for (let [n, x, z] of destinations) {
+    let m = Math.hypot(pos.x - x, pos.z - z)
+    if (m < d) {
+      d = m
+      name = n
+    }
+  }
+  if (pos.z > 15 && Math.abs(pos.x) < 20) name = 'Oxford Road'
+  $('location').textContent = name
+}
+function leap() {
+  if (jump < 0.001 && vy <= 0) {
+    vy = 5.9
+    tone(330, 0.17)
+  }
+}
+
+function prefs() {
+  $('styleBtn').textContent =
+    'Pixels · ' + ['Chunky', 'Classic', 'Fine'][pixels]
+  $('cameraBtn').textContent = firstPerson ? 'First person' : 'Third person'
+  $('lockBtn').textContent = lockMouse ? 'Mouse look' : 'Drag to look'
+  $('lockBtn').hidden = !fine.matches
+  $('sens').value = Math.round(sensitivity * 100)
+  $('sensVal').textContent = $('sens').value + '%'
+  $('lookHint').textContent =
+    document.pointerLockElement === view
+      ? 'Mouse look · Tab for cursor'
+      : lockMouse
+        ? 'Click for mouse look'
+        : 'Drag to look'
+}
+prefs()
+function toggleView() {
+  firstPerson = !firstPerson
+  pitch = 0.06
+  prefs()
+}
+$('styleBtn').onclick = () => {
+  pixels = (pixels + 1) % 3
+  prefs()
+  savePrefs()
+  resize()
+  display()
+}
+$('cameraBtn').onclick = () => {
+  toggleView()
+  resume()
+}
+$('lockBtn').onclick = () => {
+  lockMouse = !lockMouse
+  savePrefs()
+  prefs()
+}
+$('sens').oninput = () => {
+  sensitivity = +$('sens').value / 100
+  prefs()
+  savePrefs()
+}
+function capture() {
+  if (
+    state !== 'play' ||
+    !fine.matches ||
+    !lockMouse ||
+    document.pointerLockElement === view
+  )
+    return
+  if (!view.requestPointerLock) {
+    fallback()
+    return
+  }
+  try {
+    view.requestPointerLock()?.catch(fallback)
+  } catch {
+    fallback()
+  }
+}
+function fallback() {
+  if (state === 'play' && document.pointerLockElement !== view)
+    $('lookHint').textContent = 'Drag to look'
+}
+document.addEventListener('pointerlockerror', fallback)
+let cursorMode = false,
+  hadLock = false
+document.addEventListener('pointerlockchange', () => {
+  let active = document.pointerLockElement === view
+  if (!active && hadLock && state === 'play' && !cursorMode) mode('pause')
+  if (active) cursorMode = false
+  hadLock = active
+  prefs()
+})
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.code === 'Space' && state === 'play') e.preventDefault()
+  if (e.repeat) return
+  if (e.code === 'Escape' || e.code === 'KeyP') {
+    if (state === 'play') mode('pause')
+    else if (state === 'pause') resume()
+    else if (state === 'atlas') closeAtlas()
+    else if (state === 'custom') mode('menu')
+    return
+  }
+  if (e.code === 'KeyT' || e.code === 'KeyM') {
+    if (state === 'atlas') closeAtlas()
+    else if (state !== 'custom') mode('atlas')
+    return
+  }
+  if (state === 'atlas') {
+    if (/^(Digit|Numpad)[1-9]$/.test(e.code)) go(Number(e.code.at(-1)) - 1)
+    return
+  }
+  if (state !== 'play') return
+  if (e.code === 'KeyC') {
+    toggleView()
+    toast(firstPerson ? 'First person' : 'Third person')
+    return
+  }
+  if (e.code === 'Tab' && fine.matches) {
+    e.preventDefault()
+    if (document.pointerLockElement === view) {
+      cursorMode = true
+      document.exitPointerLock()
+    } else {
+      capture()
+    }
+    return
+  }
+  if (e.code === 'Space') leap()
+  if (e.code === 'KeyR') {
+    pitch = 0.13
+    yaw = face - pi
+    zoom = zoomTarget = 5.8
+    savePrefs()
+  }
+  keys.add(e.code)
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('blur', resetInput)
+view.addEventListener(
+  'wheel',
+  (e) => {
+    if (state !== 'play' || e.ctrlKey) return
+    e.preventDefault()
+    zoomTarget = T.MathUtils.clamp(
+      zoomTarget + Math.sign(e.deltaY) * 0.68,
+      3.45,
+      10.8,
+    )
+    if (firstPerson && e.deltaY > 0) toggleView()
+    zoom = zoomTarget
+    savePrefs()
+  },
+  { passive: false },
+)
+function look(dx, dy, gain) {
+  yaw -= dx * gain * sensitivity
+  pitch = T.MathUtils.clamp(
+    pitch + dy * gain * sensitivity,
+    firstPerson ? -1.44 : -1.08,
+    firstPerson ? 1.44 : 1.22,
+  )
+}
+document.addEventListener('mousemove', (e) => {
+  if (state === 'play' && document.pointerLockElement === view)
+    look(e.movementX, e.movementY, 0.00255)
+})
+view.onpointerdown = (e) => {
+  if (state !== 'play' || document.pointerLockElement === view) return
+  drag = [e.clientX, e.clientY, e.pointerId]
+  view.setPointerCapture(e.pointerId)
+  if (e.pointerType === 'mouse' && e.button === 0) capture()
+}
+view.onpointermove = (e) => {
+  if (!drag || e.pointerId !== drag[2] || document.pointerLockElement === view)
+    return
+  look(
+    e.clientX - drag[0],
+    e.clientY - drag[1],
+    e.pointerType === 'touch' ? 0.0055 : 0.004,
+  )
+  drag[0] = e.clientX
+  drag[1] = e.clientY
+}
+view.onlostpointercapture = () => (drag = null)
+$('stick').onpointerdown = (e) => {
+  $('stick').setPointerCapture(e.pointerId)
+  moveStick(e)
+}
+function moveStick(e) {
+  if (!$('stick').hasPointerCapture(e.pointerId)) return
+  let r = $('stick').getBoundingClientRect(),
+    x = e.clientX - r.left - r.width / 2,
+    y = e.clientY - r.top - r.height / 2,
+    s = Math.max(42, Math.hypot(x, y))
+  joy = Math.hypot(x, y) < 5 ? [0, 0] : [x / s, y / s]
+  $('nub').style.transform =
+    'translate(' + joy[0] * 42 + 'px,' + joy[1] * 42 + 'px)'
+}
+$('stick').onpointermove = moveStick
+$('stick').onlostpointercapture = () => {
+  joy = [0, 0]
+  $('nub').style.transform = ''
+}
+$('jump').onpointerdown = leap
+$('run').onclick = () => {
+  running = !running
+  $('run').style.background = running ? '#ffcf45' : 'white'
+}
+let nextMap = 0
+function update(dt) {
+  const held = (...codes) => (codes.some((k) => keys.has(k)) ? 1 : 0)
+  let x = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + joy[0],
+    z = held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp') + joy[1],
+    len = Math.hypot(x, z)
+  let sprint = running || held('ShiftLeft', 'ShiftRight'),
+    target = (sprint ? 12.6 : 5.65) / Math.max(1, len)
+  yaw += dt * 2.32 * (held('KeyQ') - held('KeyE'))
+  const damp = 1 - Math.exp(-dt * (len > 0.05 ? 23 : 33))
+  velocity.x += (x * target - velocity.x) * damp
+  velocity.y += (z * target - velocity.y) * damp
+  if (velocity.length() < 0.03) velocity.set(0, 0)
+  let dx = (Math.cos(yaw) * velocity.x + Math.sin(yaw) * velocity.y) * dt,
+    dz = (Math.cos(yaw) * velocity.y - Math.sin(yaw) * velocity.x) * dt
+  let oldX = pos.x,
+    oldZ = pos.z
+  if (velocity.lengthSq() > 0) {
+    let dif = Math.atan2(dx, dz) - face
+    face += Math.atan2(Math.sin(dif), Math.cos(dif)) * Math.min(1, dt * 16)
+    let n = Math.ceil(Math.hypot(dx, dz) / 0.21)
+    for (let i = 0; i < n; i++) {
+      let px = pos.x + dx / n,
+        pz = pos.z + dz / n,
+        E = -0.476 * px + 0.87944 * pz,
+        S = -0.87944 * px - 0.476 * pz
+      if (E < 379 && E > -481 && S < 432 && S > -675) {
+        pos.x = px
+        pos.z = pz
+        collide(pos)
+      } else if ($('toast').hidden)
+        toast('Campus edge · Open the map to travel')
+    }
+  }
+  vy -= 15.2 * dt
+  jump = Math.max(0, jump + vy * dt)
+  if (!jump) vy = 0
+  const moved = Math.hypot(pos.x - oldX, pos.z - oldZ)
+  speed +=
+    (Math.min(1, moved / Math.max(0.0001, dt) / 9) - speed) *
+    (1 - Math.exp(-dt * 14))
+  if (!jump) phase += moved * (sprint ? 1.41 : 1.99)
+  if (len && Math.floor(phase / pi) != lastStep && !jump) {
+    lastStep = Math.floor(phase / pi)
+    tone(92, 0.075, 0, 0.036)
+  }
+  let desired = zoom + speed * 0.48,
+    co = Math.cos(pitch)
+  for (let t = 0.3; t < desired; t += 0.18) {
+    let y = 1.74 + jump * 0.62 + t * Math.sin(pitch)
+    if (
+      y < 0.26 ||
+      solid(pos.x + Math.sin(yaw) * co * t, pos.z + Math.cos(yaw) * co * t, y)
+    ) {
+      desired = t - 0.2
+      break
+    }
+  }
+  dist = Math.min(desired, dist + (desired - dist) * (1 - Math.exp(-12 * dt)))
+  for (let [i, [name, x, z]] of stops.entries())
+    if (!found.has(i) && Math.hypot(pos.x - x, pos.z - z) < 2.55) {
+      found.add(i)
+      score()
+      try {
+        localStorage.mcrBees = JSON.stringify([...found])
+      } catch {}
+      toast(
+        found.size == 8
+          ? 'All eight bees found! Open the map to play again.'
+          : name + ' · Bee collected!',
+      )
+      ;[523, 659, 784, 1046].forEach((f, j) => tone(f, 0.32, j * 0.077))
+    }
+  if (clock >= nextMap) {
+    drawMap()
+    label()
+    nextMap = clock + 0.095
+  }
+}
+
+show('loading', false)
+show('play', true)
+show('edit', true)
+show('startTravel', true)
+let last = performance.now()
+function frame(now) {
+  let dt = Math.min((now - last) / 1000, 0.085)
+  last = now
+  if (['menu', 'custom', 'play'].includes(state)) clock += dt
+  if (state === 'play') update(dt)
+  if ((state != 'atlas' && state != 'pause') || renderer.shadowMap.needsUpdate)
+    display()
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+

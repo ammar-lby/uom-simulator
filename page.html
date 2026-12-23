@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Manchester Simulator • Oxford Road</title>
+<style>
+@font-face{font-family:Pop;src:url(data:font/woff2;base64,FREDOKA)}
+@font-face{font-family:Body;src:url(data:font/woff2;base64,NUNITO)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}body{margin:0;background:#85c8f3;color:#30204c;font:16px Body,sans-serif;overflow:hidden;--purple:#7036c7;--ink:#311c56;--gold:#ffd552}
+[hidden]{display:none!important}button{cursor:pointer;touch-action:manipulation;border:0;font:inherit;color:inherit;display:flex;align-items:center;justify-content:center;gap:.55em;background:white;transition:transform .15s,filter .15s;padding:0}
+button:active{transform:translateY(3px)!important}button:focus-visible{outline:4px solid #ffbc2c;outline-offset:4px}
+@media(hover:hover){button:hover{transform:translateY(-3px);filter:brightness(1.05)}}
+#view,.layer,#shade{position:fixed;inset:0;width:100%;height:100%;touch-action:none}#view{display:block;outline:none}
+#shade{pointer-events:none;background:linear-gradient(0deg,#20133980,transparent 17%),linear-gradient(90deg,#28335736,transparent 65%)}
+svg{height:1.1em;width:1.1em;flex:none;fill:none;stroke:currentColor;stroke-width:2.35;stroke-linecap:round;stroke-linejoin:round}
+#menu{position:fixed;left:4vw;top:50%;transform:translateY(-45%);width:min(50vw,92vh);text-align:center}
+h1{font:normal min(8.95vw,16.6vh)/.89 Pop,sans-serif;letter-spacing:-.034em;position:relative;margin:0 0 .48em;color:white;transform:rotate(-5deg);filter:drop-shadow(0 .061em 0 var(--ink)) drop-shadow(0 .067em .035em #21113b44)}
+h1 span{display:block;paint-order:stroke fill;-webkit-text-stroke:.12em var(--ink);text-shadow:0 .045em 0 #d3bef8}
+h1 span+span{color:var(--gold);font-size:1.12em;text-shadow:0 .049em 0 #ee9135}
+#mascot{position:absolute;top:-.98em;left:45%;width:2.61em;height:1.09em;stroke:var(--ink);stroke-width:5;animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-5px) rotate(3deg)}}
+.actions{width:clamp(262px,min(25vw,45vh),392px);margin:auto;display:grid;gap:clamp(13px,2.3vh,25px)}
+.big,.round,.pill{font:normal 21px Pop;background:#fffdf9;border:3px solid var(--ink);border-radius:20px;box-shadow:0 5px 0 var(--ink),0 9px 12px #27134830}
+.big{font-size:clamp(19px,min(1.7vw,3.3vh),30px);padding:.69em .72em;white-space:nowrap}
+.primary{color:white;background:linear-gradient(#9655ed,#702dcc);box-shadow:inset 0 3px #bd94f9,0 5px 0 var(--ink),0 9px 12px #27134840}
+#play{font-size:clamp(27px,min(2.55vw,4.9vh),44px);padding:.44em;gap:.4em}
+#play svg{fill:white;height:.83em}
+.round{width:49px;height:49px;border-radius:50%;font-size:21px;box-shadow:0 3px 0 var(--ink);border-width:2.5px}
+#top{position:fixed;top:22px;right:24px;display:flex;gap:12px}
+footer{position:fixed;bottom:15px;width:100%;color:white;display:flex;align-items:center;justify-content:space-between;padding:0 24px;text-shadow:0 1px 5px #211132;font-size:13px}
+footer a{color:white;text-decoration:none}footer b{display:flex;align-items:center;gap:6px}
+#loading{background:#fffefa;border-radius:30px;padding:14px}
+#hud{pointer-events:none}#hud button,#stick{pointer-events:auto}
+#mapBtn{position:absolute;left:22px;top:22px;border-radius:50%;border:4px solid white;box-shadow:0 2px 0 3px #332147,0 6px 13px #1f183752}
+#mini{border-radius:50%;width:clamp(113px,13vw,187px);aspect-ratio:1}
+#mapBtn span{position:absolute;bottom:-9px;background:#392458;color:white;border-radius:10px;padding:3px 9px;font-size:13px}
+#score{position:absolute;top:90px;right:25px}.pill{font-size:19px;box-shadow:0 3px var(--ink);padding:8px 15px;border-width:2px;border-radius:100px}
+#location,#toast,#hints{position:absolute;left:50%;transform:translateX(-50%);color:#fff;text-shadow:0 2px 6px #291640;white-space:nowrap}
+#location{top:24px;font:normal clamp(21px,2.3vw,38px) Pop}
+#toast{bottom:15%;background:#30204cdd;padding:12px 18px;border-radius:18px;white-space:normal;text-align:center;width:max-content;max-width:85%}
+#hints{display:flex;align-items:center;bottom:20px;background:#281b42cc;padding:10px 17px;border-radius:24px;gap:14px;font-size:14px}
+kbd{background:white;text-shadow:none;color:#402860;border-radius:6px;padding:1px 5px;font:14px Body}
+.layer{display:grid;place-items:center;background:#21113677;backdrop-filter:blur(5px)}
+.panel{background:#fffaf0;border:3px solid var(--ink);border-radius:30px;box-shadow:0 7px var(--ink);width:min(91vw,410px);padding:28px;max-height:91dvh;overflow:auto}
+h2{font:normal 36px/1 Pop;margin:0 0 21px}.panel>.big{margin:16px auto 6px;width:100%;font-size:22px}
+#custom{background:linear-gradient(90deg,#34144830,transparent);backdrop-filter:none;justify-items:start;padding-left:8vw}
+.pick{margin:13px 0}.row{display:flex;gap:10px;margin-top:7px}.row button{border:2px solid var(--ink);border-radius:50%;width:39px;height:39px;font-size:14px}
+.row .label{width:auto;border-radius:14px;padding:0 14px}.row button.selected{outline:3px solid #844ade;outline-offset:2px}
+#atlas .panel{width:min(90vw,960px)}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}header h2{margin:0}
+.split{display:grid;grid-template-columns:1.6fr 1fr;gap:22px}#map{width:100%;border-radius:20px;cursor:pointer;align-self:center}#places{display:flex;flex-direction:column;gap:6px;justify-content:center}#places button{justify-content:flex-start;background:#efe6ff;padding:8px 10px;border-radius:12px;text-align:left;font-size:15px}#places button b{border-radius:50%;background:var(--purple);color:white;width:24px;line-height:24px;text-align:center}
+#places .found b{background:#268458}p{margin:10px 0}#places p{font-size:14px}#pause p{line-height:1.6}
+#mobile{display:none}#stick{position:absolute;bottom:32px;left:28px;width:122px;height:122px;border-radius:50%;background:#21133f55;border:3px solid #fff9;touch-action:none}#nub{position:absolute;left:32px;top:32px;width:52px;height:52px;background:white;border-radius:50%}
+#jump,#run{position:absolute;bottom:32px;right:22px;width:69px;height:69px;touch-action:none}#run{right:102px;width:54px;height:54px;font-size:16px}
+@media(pointer:coarse),(max-width:750px){#mobile{display:block}#hints{display:none}#top{gap:8px;right:14px;top:14px}.round{width:40px;height:40px;font-size:17px}#score{right:12px;top:70px}#mapBtn{top:15px;left:15px}#mini{width:96px}#location{top:138px;font-size:21px}#toast{bottom:23%;font-size:14px}footer{font-size:10px;padding:0 12px}.panel{padding:18px}h2{font-size:28px}}
+@media(max-aspect-ratio:1/1){#menu{left:4%;width:92%;top:auto;bottom:11%;transform:none}h1{font-size:15.8vw}.actions{width:min(74vw,350px)}#shade{background:linear-gradient(0deg,#21113ca8,transparent 65%)}footer b{display:none}footer{justify-content:center}#custom{padding:0;align-items:end;justify-items:center;padding-bottom:14px}#custom .panel{max-height:53dvh;padding:15px 22px}#custom h2{display:none}.row button{height:30px;width:30px}.row{margin-top:4px}.pick{margin:6px 0;font-size:13px}.split{display:block}#map{max-height:40dvh;object-fit:contain}#places{display:grid;grid-template-columns:1fr 1fr}#places button{font-size:12px;padding:5px;gap:5px}#places p{grid-column:span 2}#places button b{flex:none}}
+@media(max-height:520px) and (orientation:landscape){.actions{width:215px}.big{font-size:16px;padding:.5em}#play{font-size:22px}#custom .panel{width:315px}#custom h2{display:none}.pick{display:flex;align-items:center;justify-content:space-between}.row{margin:0;gap:5px}.row button{width:26px;height:26px}.row .label{padding:0 5px}#menu{transform:translateY(-44%)}h1{font-size:14vh}footer{bottom:6px}}
+
+#view{image-rendering:pixelated;filter:saturate(1.14) contrast(1.035)}
+#menu{transform:translateY(-42%);left:3.8vw;width:min(48vw,88vh)}
+h1{font:normal min(10.7vw,18.9vh)/.71 Pop;letter-spacing:0;transform:none;margin:0 0 .31em;filter:drop-shadow(0 .054em 0 var(--ink)) drop-shadow(0 .04em 0 #29123345)}
+h1 span{white-space:nowrap;-webkit-text-stroke:.09em var(--ink);text-shadow:0 .035em #c3aff4}
+h1 span+span{font-size:1.096em;text-shadow:0 .038em #ea8932}
+#mascot{width:2.38em;left:30%;top:-.91em;height:.86em;animation:bob 2.1s steps(4) infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.actions{gap:clamp(10px,2vh,18px);width:clamp(258px,min(25vw,42vh),399px)}
+.big,.round,.pill,.panel,#hints,#toast,#places button,#places button b,.row .label,#mapBtn span,kbd{border-radius:4px}
+.big,#play{font-size:clamp(25px,min(2.5vw,4.1vh),40px);padding:.31em .48em;line-height:1;box-shadow:inset 0 -4px #dfd6f2,0 5px var(--ink)}
+#play,.primary{font-size:clamp(32px,min(3.1vw,5vh),49px);box-shadow:inset 0 -5px #58249e,inset 0 4px #b993ff,0 5px var(--ink);background:#783ae0}
+.big svg{width:.8em;height:.8em}
+#top{gap:10px}
+#location{max-width:60%;text-align:center;white-space:normal;line-height:.93;font-size:clamp(29px,3vw,46px);text-shadow:2px 3px #221844,-1px -1px #302048}
+#mapBtn,#mini{border-radius:4px}#mini{width:clamp(125px,11vw,162px)}
+#warp{position:absolute;right:24px;top:145px;display:flex;color:white;background:#6730c2;gap:7px;font-size:24px;padding:6px 10px}
+#warp svg{stroke:#30173d}#warp kbd{font-size:13px}#score{font-size:24px;padding:5px 14px}
+#hints{font-size:13px;gap:12px;max-width:96vw;flex-wrap:wrap;justify-content:center;padding:9px 13px}
+.panel{padding:22px}.panel>.big{font-size:26px;padding:9px 12px;margin-top:13px}
+#pause .panel{width:min(430px,92vw)}.settings{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.settings button{font:21px Pop;border:2px solid var(--ink);padding:8px;background:#ede2ff}
+.slider{display:flex;gap:8px;align-items:center;margin:16px 0;font-size:14px}#sens{accent-color:#7036c7;min-width:60px;flex:1}
+.touchhelp{display:none}.help,.touchhelp{font-size:14px}
+h2{font-size:44px;margin-bottom:11px}
+#places button{font-size:14px;padding:5px 9px;min-height:32px}
+#places button b{flex:none}
+#places button:hover,#places button:focus-visible{background:#ffdf73}
+#places button.extra b{background:#58516e}
+#places p{margin:0 0 5px;font-size:13px}
+#atlas .panel{width:min(94vw,995px);max-height:96dvh}
+#map{border:3px solid var(--ink);border-radius:4px}
+#atlas header{margin-bottom:8px}.split{grid-template-columns:1.5fr 1fr;gap:18px}
+#places{gap:5px}#places .active{background:#ffdf73}
+#custom h2{font-size:38px}
+@media(pointer:coarse),(max-width:850px){#warp{top:122px;right:12px;font-size:21px}#warp kbd,#hints{display:none}
+#location{top:175px;font-size:25px;max-width:94%}#mini{width:95px}#score{font-size:21px}.help{display:none}.touchhelp{display:block}}
+@media(max-aspect-ratio:1/1){#menu{left:5%;width:90%;top:auto;bottom:8.3%;transform:none}h1{font-size:min(19.4vw,13vh);margin-bottom:.47em}
+.actions{width:min(78vw,332px)}#map{height:min(32dvh,80vw);width:auto;max-width:100%;margin:auto;display:block}#places{margin-top:11px;gap:5px}#places button{padding:5px;font-size:12px}#places p{font-size:12px}#atlas .panel{padding:14px}#places button b{width:21px;line-height:21px}
+#custom .panel{padding:12px 18px}
+}
+@media(max-height:540px) and (orientation:landscape){#menu{transform:translateY(-40%)}h1{font-size:15vh}.actions{width:215px}.big,#play{font-size:22px;padding:.21em}#location{top:15px}#atlas header h2{font-size:32px}#places button{font-size:12px}}
+</style></head><body>
+<canvas id="view" tabindex="-1"></canvas><div id="shade"></div>
+<div id="menu">
+<h1 aria-label="Manchester Simulator"><svg id="mascot" viewBox="0 0 48 17" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 12h3m3 1h3m3 -2h2v-1m2-3v-2h-2m-3 1v3m4 3h3m3-1h3" stroke="white" stroke-width="1" stroke-linecap="butt"/><g stroke="none"><path fill="#271942" d="M26 2h6v2h2V1h6v1h1v4h1v1h2v2h2v5h-2v2H30v-2h-2v-2h-3v-2h3V8h2V7h-2V6h-2Z"/><path fill="#fff" d="M27 3h4v1h1v2h2v1h-4V6h-1V5h-2Zm8 3V3h1V2h3v1h1v2h-1v1Z"/><path fill="#ffcc38" d="M30 9h2v5h-2zm4-1h2v7h-2zm4 0h4v1h2v1h1v3h-2v2h-5z"/><path fill="#2d1a46" d="M41 10h1v2h-1zm2 3h2v1h-2z"/><path fill="#ff8762" d="M39 12h2v1h-2z"/></g></svg><span>MANCHESTER</span><span>SIMULATOR</span></h1>
+<div class="actions"><div id="loading">Building Oxford Road…</div><button id="play" class="big primary" hidden><svg viewBox="0 0 24 24"><path d="M6 3Q4 2 4 5V19Q4 22 7 21L21 13Q23 12 21 11Z"/></svg>Play</button><button id="edit" class="big" hidden><svg viewBox="0 0 24 24"><path d="M8 3Q12 10 16 3L22 6L20 12L17 11V21H7V11L4 12L2 6Z"/></svg>Customise character</button><button id="startTravel" class="big" hidden><svg viewBox="0 0 24 24"><path d="m4 5 6-2 5 2 6-2v16l-6 2-5-2-6 2zM10 3v16M15 5v16"/></svg>Teleport</button></div></div>
+<footer id="footer"><b><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10A8 8 0 1 1 20 10Z"/><circle cx="12" cy="10" r="3"/></svg>The University of Manchester · Oxford Road</b><span>Unofficial fan project &nbsp; · &nbsp; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></span></footer>
+<div id="hud" class="layer" style="background:none;backdrop-filter:none" hidden>
+<button id="mapBtn" aria-label="Campus map"><canvas id="mini" width="380" height="380"></canvas><span>Map &nbsp; M</span></button>
+<button id="warp" class="pill"><svg viewBox="0 0 24 24"><path fill="#ffdc55" d="M14 2 4 14h7l-1 8 10-13h-7Z"/></svg>Teleport <kbd>T</kbd></button><div id="location"></div><button id="score" class="pill"></button><div id="toast" hidden aria-live="polite"></div>
+<div id="hints"><span><kbd>WASD</kbd> Move</span><span id="lookHint">Click for mouse look</span><span><kbd>Shift</kbd> Run</span><span><kbd>Space</kbd> Jump</span><span><kbd>C</kbd> View</span><span><kbd>T</kbd> Teleport</span><span><kbd>Esc</kbd> Menu</span></div>
+<div id="mobile"><div id="stick"><div id="nub"></div></div><button id="run" class="round">Run</button><button id="jump" class="round">Jump</button></div></div>
+<div id="top"><button id="sound" class="round" aria-label="Toggle sound"></button><button id="full" class="round" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M9 3H3V9M15 3H21V9M3 15V21H9M15 21H21V15"/></svg></button><button class="round" id="pauseBtn" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path stroke-width="5" d="M7 5V19M17 5V19"/></svg></button></div>
+<div id="custom" class="layer" hidden><section class="panel"><h2>Your character</h2><div id="picks"></div><button class="big primary" id="done">Done</button></section></div>
+<div class="layer" id="atlas" hidden><section class="panel"><header><h2>Teleport</h2><button class="round" id="closeMap" aria-label="Close map">✕</button></header><div class="split"><canvas width="960" height="960" id="map"></canvas><div id="places"></div></div></section></div>
+<div class="layer" id="pause" hidden><section class="panel"><h2>Paused</h2>
+<div class="help">WASD or arrows to move · Shift to sprint · Space to jump · Q / E to turn · Scroll to zoom · C to switch view · T to teleport</div>
+<div class="touchhelp">Move with the stick and swipe to look. Tap Run to toggle sprinting.</div>
+<label class="slider">Look sensitivity <input type="range" id="sens" min="30" max="200" step="5" value="100"><output id="sensVal">100%</output></label>
+<div class="settings"><button id="styleBtn">Pixels · Classic</button><button id="cameraBtn">Third person</button><button id="time">Light · Day</button><button id="lockBtn">Mouse look</button></div>
+<button class="big primary" id="resume">Resume</button><button class="big" id="pauseTravel">Teleport</button><button class="big" id="reset">Return to the arch</button><button class="big" id="home">Title screen</button></section></div>
+<script>window.onerror=function(msg){document.getElementById('loading').textContent=String(msg).includes('WebGL')?'This game needs WebGL 2. Enable graphics acceleration or open in another browser.':String(msg)}</script>
+<script>/*GAME*/</script></body></html>
