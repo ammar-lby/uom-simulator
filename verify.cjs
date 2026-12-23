@@ -18,7 +18,7 @@ function walk(p,stop,sprint,max=16000){ const path=route(pos.x,pos.z,...p);if(!p
  keys.clear();return n>=max?'STUCK at '+pos.x.toFixed(0)+','+pos.z.toFixed(0):null}
 let hold=()=>quest.run?.group.length>0&&quest.run.group.some(v=>Math.hypot(v.x-pos.x,v.z-pos.z)>16)
 window.checkPlaces=()=>{ let bad=[]
- destinations.forEach(([name,x,z],i)=>{go(i);update(1/60);display();if(solid(pos.x,pos.z))bad.push(name+': spawn blocked');if(solid(camera.position.x,camera.position.z,camera.position.y))bad.push(name+': camera inside wall')})
+ destinations.forEach(([name,x,z],i)=>{go(i);update(1/60);ease(1/60);display();if(solid(pos.x,pos.z))bad.push(name+': spawn blocked');if(solid(camera.position.x,camera.position.z,camera.position.y))bad.push(name+': camera inside wall')})
  found.clear();stops.forEach(([name,x,z],i)=>{go(0);let e=walk([x,z],()=>found.has(i),true);if(!found.has(i))bad.push('Bee '+name+' '+e)})
  guide.forEach(([name,x,z],i)=>{if(solid(x,z))bad.push('Sign inside building: '+name);let near=null;for(let a=0;a<12;a++){let u=x+2*Math.sin(a),v=z+2*Math.cos(a);if(free(u,v))near=[u,v]}
   if(!near)return bad.push('Sign unreachable: '+name);pos.set(near[0],0,near[1]);state='play';update(1/60);if(quest.context()!=='Read about '+name)bad.push('Sign prompt: '+name+' -> '+quest.context());quest.act();if(state!='card')bad.push('Card did not open');resume()
@@ -28,10 +28,10 @@ window.checkPlaces=()=>{ let bad=[]
 window.playMission=(id,sprint)=>{ const m=missions.find(m=>m.id==id);quest.start(m);let why=null,guard=0
  while(quest.run&&guard++<40&&!why){const r=quest.run,i=r.i,s=m.steps[i],left=r.left?.length,p=(r.left?r.left.slice().sort((a,b)=>Math.hypot(a[0]-pos.x,a[1]-pos.z)-Math.hypot(b[0]-pos.x,b[1]-pos.z))[0]:s.at).slice(0,2)
   why=walk(p,()=>!quest.run||quest.run.i!=i||quest.run.left?.length!=left||(s.look&&Math.hypot(p[0]-pos.x,p[1]-pos.z)<1.5),sprint)
-  if(quest.run&&s.look&&!why){yaw=Math.atan2(pos.x-s.look[0],pos.z-s.look[2]);pitch=-.12;dist=zoom;for(let k=0;k<20;k++)update(1/60);display();quest.act();if(quest.run&&quest.run.i==i)why='Photo rejected: '+$('toast').textContent}}
+  if(quest.run&&s.look&&!why){yaw=Math.atan2(pos.x-s.look[0],pos.z-s.look[2]);pitch=-.12;dist=zoom;for(let k=0;k<20;k++){update(1/60);ease(1/60)}ease(1/60);display();quest.act();if(quest.run&&quest.run.i==i)why='Photo rejected: '+$('toast').textContent}}
  const out=[id,why||$('resultTitle').textContent,quest.save.best[id]?.toFixed(1),'gold '+m.gold,'limit '+m.limit,quest.rank()];if(why)quest.stop();ride(false);return out}
 window.checkMoves=()=>{go(0);let a=pos.z;keys.add('KeyW');for(let i=0;i<60;i++)update(1/60);let w=a-pos.z;keys.clear();go(0);ride(true);keys.add('KeyW');keys.add('ShiftLeft');for(let i=0;i<60;i++)update(1/60);let b=29-pos.z;for(let i=0;i<240;i++)update(1/60);keys.clear();display();let r=[w.toFixed(1),b.toFixed(1),solid(pos.x,pos.z)];ride(false);leap();update(.05);return ['walk 1s',r[0],'bike 1s',r[1],'inside wall',r[2],'jump',jump>0]}
-window.perf=()=>{let out=[];for(const i of [0,2,12,18,20,21]){go(i);update(1/60);display();out.push(destinations[i][0]+': '+renderer.info.render.calls+' draws, '+renderer.info.render.triangles+' triangles')}out.push('glError '+renderer.getContext().getError());return out}
+window.perf=()=>{let out=[];for(const i of [0,2,12,18,20,21]){go(i);update(1/60);ease(1/60);display();out.push(destinations[i][0]+': '+renderer.info.render.calls+' draws, '+renderer.info.render.triangles+' triangles')}out.push('glError '+renderer.getContext().getError());return out}
 window.ready=true`
 ;(async () => {
   let { browser, p, errors } = await open(

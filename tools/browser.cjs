@@ -10,13 +10,13 @@ const found = [
   '/usr/bin/chromium',
 ].find((f) => f && fs.existsSync(f))
 module.exports = async (extra, viewport) => {
-  let root = path.join(__dirname, '..'), page = fs.readFileSync(path.join(root, 'dist/Manchester Simulator.html'), 'utf8')
+  let root = path.join(__dirname, '..'), page = fs.readFileSync(path.join(root, 'dist/Oxford Road.html'), 'utf8')
   let js = esbuild.buildSync({
     stdin: { contents: fs.readFileSync(path.join(root, 'game.js'), 'utf8') + extra, resolveDir: root },
-    bundle: true, minify: true, write: false, legalComments: 'none', target: 'es2020',
+    bundle: true, minify: true, write: false, legalComments: 'none', format: 'esm', target: 'es2022',
   }).outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
   let file = path.join(root, 'qa.html')
-  fs.writeFileSync(file, page.slice(0, page.lastIndexOf('<script>') + 8) + js + '</script></body></html>')
+  fs.writeFileSync(file, page.slice(0, page.lastIndexOf('<script type="module">') + 22) + js + '</script></body></html>')
   let browser = await pw.chromium.launch({
     executablePath: found, headless: true,
     args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],

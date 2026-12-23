@@ -22,9 +22,8 @@ export default function uniplace() {
   let text = 'The University of Manchester'
   ;[...text].forEach((ch, i) => {
     if (ch == ' ') return
-    let a = pi - (text.length / 2 - i) * 0.052,
-      o = sign(ch, X + (R + 0.12) * Math.sin(a), 6.35, Z + (R + 0.12) * Math.cos(a), 1.05, 1.5, null, '#22272c', a, scene, 'bold 118px Arial')
-    o.castShadow = false
+    let a = pi - (text.length / 2 - i) * 0.052
+    sign(ch, X + (R + 0.12) * Math.sin(a), 6.35, Z + (R + 0.12) * Math.cos(a), 1.05, 1.5, null, '#22272c', a, scene, 'bold 118px Arial')
   })
   let r = footprint(354359689).r[0]
   let block = k.prism('brick', '#d3a565', [[99, 72], [138.4, 72], [143, 74.2], [143, 109.7], [99.1, 109.8]], 0, 25, '#837d74')

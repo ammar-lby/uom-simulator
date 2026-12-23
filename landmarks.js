@@ -11,7 +11,6 @@ import {
   mesh,
   rand,
 } from './world'
-import { registry } from './buildings/index'
 const tan = '#c49f75',
   sand = '#d6b78c',
   edge = '#e8cfa6',
@@ -429,5 +428,4 @@ export function landmarks() {
   for (let i of [-1, 0, 1]) window(10.8 + i * 2.2, 8, -52.95, 1.45, 7)
   sign('JOHN OWENS BUILDING', 10.8, 6.6, -52.69, 6, 0.68)
   b.finish()
-  for (let { build } of registry) build()
 }

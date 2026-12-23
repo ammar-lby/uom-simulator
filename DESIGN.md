@@ -31,7 +31,6 @@ Photos were viewed in a browser for reference only. None are in this repository.
 | Nancy Rothwell | 419460176 | Black fins, sign, scale | Entrance |
 | Contact | 136502886 | Zinc front, lettering, chimneys, pierced brick | Which edge the front stands on |
 | Manchester Academy | 172821403 | Banded glass tower, teal hall, brick shed | Rear |
-
 | Manchester Museum | 79819877 | Star gables, battlements, glazed pyramid roof, 1927 tower block, old Dental Hospital, order along the road | Width of each section, and everything behind the front |
 | RNCM | 79819312 | Concrete box, glass foyer, dark corner box, red panel | Rear |
 | Aquatics Centre | 187024712 | Sweeping roof, glazed gable, sunshades | Which way the roof falls |
@@ -53,6 +52,18 @@ The Business School's main entrance faces the hotel plaza. Its Oxford Road and p
 Buildings, roads, paths, parks and named trees come from OpenStreetMap at 1:1. Trees, lamps, buses and people along Oxford Road follow its mapped centreline. Unnamed buildings have real outlines but estimated heights and generic windows. The ground is level.
 
 Heights are estimated from storeys in the photos. The map data has no measured heights for these buildings.
+
+## Name and look
+
+Renamed from "Manchester Simulator" to "Oxford Road" in December 2026. The title sits on a street nameplate. Bee yellow and black come from the city's worker bee. Barlow and Barlow Condensed are the only typefaces.
+
+The loading screen is a drawn skyline of the landmarks (`tools/skyline.py`), and its percentage follows real building work. The title screen cuts between six places. The credit names the author, and the footer says the project is not affiliated with either university.
+
+## Smoothness
+
+- The camera follows the player and mouse through short frame-rate-independent easing. It moves in at once when a wall is behind it and drifts back out.
+- Uneven frame times are averaged before they move anything.
+- With reduced motion on, the title camera stays still and the camera easing is off.
 
 ## Speed
 

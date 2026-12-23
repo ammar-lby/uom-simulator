@@ -160,7 +160,10 @@ export function sign(
 ) {
   let W = Math.min(2048, Math.ceil((w / h) * 128)),
     s = { str, x, y, z, w, h, W, bg, fg, ang, font }
-  if (group === scene) return queue.push(s)
+  if (group === scene) {
+    queue.push(s)
+    return
+  }
   let c = canvas(W, 128)
   paint(c, s)
   let o = mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: texture(c) }), group)

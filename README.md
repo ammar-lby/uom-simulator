@@ -1,8 +1,10 @@
-# Manchester Simulator
+# Oxford Road
+
+Created by Ammar Alnwylaty.
 
 Explore the University of Manchester's Oxford Road campus in 3D, all the way up to Manchester Met and the Mancunian Way. The streets and footprints come from OpenStreetMap. More than twenty landmarks are modelled from photos, including Manchester Museum and Alliance Manchester Business School. Take on eight missions from Fresher to Graduate, ride a bike, read the campus signs, find eight hidden bees and teleport between twenty-two locations.
 
-![Manchester Simulator on Oxford Road](preview.png)
+![Title screen](preview.png)
 
 ![Alliance Manchester Business School in the game](preview-ambs.jpg)
 
@@ -10,7 +12,7 @@ Explore the University of Manchester's Oxford Road campus in 3D, all the way up 
 
 ## Play offline
 
-Download [Manchester Simulator.html](dist/Manchester%20Simulator.html) with GitHub’s **Download raw file** button, then open it in a browser with WebGL 2 and hardware acceleration enabled. The game, map and fonts are all in that file.
+Download [Oxford Road.html](dist/Oxford%20Road.html) with GitHub’s **Download raw file** button, then open it in a browser with WebGL 2 and hardware acceleration enabled. The game, map and fonts are all in that file.
 
 | Action | Desktop |
 | --- | --- |
@@ -25,7 +27,7 @@ Download [Manchester Simulator.html](dist/Manchester%20Simulator.html) with GitH
 | Teleport | T or M opens the map. Pick any of the 22 markers or press 1–9 for the first nine. |
 | Pause and settings | P or Esc |
 
-On a touchscreen, use the left stick, swipe to look, tap Run to toggle sprinting, Bike to hop on or off, and Jump. Use the purple Teleport button to choose a destination. In the pause menu, change the time of day, look sensitivity, weather, camera or detail level. Detail is on Auto, which adjusts the picture size to keep the game smooth. The pause menu shows the frame rate and graphics chip.
+On a touchscreen, use the left stick, swipe to look, tap Run to toggle sprinting, Bike to hop on or off, and Jump. Use the Teleport button to choose a destination. In the pause menu, change the time of day, look sensitivity, weather, camera or detail level. Detail is on Auto, which adjusts the picture size to keep the game smooth. The pause menu shows the frame rate and graphics chip.
 
 The first bee is under Whitworth Arch. Green pins mark bees you’ve already found. Grey pins are extra destinations. After you find all eight bees, you can restart the trail on the map. The browser stores your character, collected bees and control preferences locally when storage is available. Moving the HTML file or using another browser profile can start a new save.
 
@@ -62,7 +64,7 @@ The build creates a standalone HTML file in the dist folder. It includes Three.j
 - `buildings/` holds one file per landmark, listed in `buildings/index.js`. `buildings/kit.js` has the shared brick and glass materials and wall tools.
 - `quests.js` holds the missions, field guide and ranks.
 - `life.js` draws the characters, street furniture, trees, bus and sky.
-- `page.html` contains the interface, styles and its inline illustrations.
+- `page.html` contains the interface, styles and loading screen. `tools/skyline.py` redraws the loading-screen skyline.
 - `data.json` is the projected map. The origin is the front of Whitworth Arch. Coordinates are metres with +X roughly up Oxford Road towards the city and +Z across the road towards Brunswick Park. The maps are north-up.
 - `buildings/shops.js` places real shops at their addresses, with plain lettering and no logos.
 - `buildings/skyline.js` is distant backdrop, not real map data.
@@ -73,9 +75,9 @@ The build creates a standalone HTML file in the dist folder. It includes Three.j
 
 ## Scope and credits
 
-This is a stylised outdoor model with level terrain. It uses real footprints, path and road geometry. Building heights, façades and the placement of some scenery are artistic approximations. Traffic and pedestrians are decorative. The game does not model interiors or provide real-world navigation.
+This is an independent project, not affiliated with the University of Manchester or Manchester Metropolitan University. It is a stylised outdoor model with level terrain. It uses real footprints, path and road geometry. Building heights, façades and the placement of some scenery are artistic approximations. Traffic and pedestrians are decorative. The game does not model interiors or provide real-world navigation.
 
-Map database © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The derived data.json database is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The HTML includes licence notices for the supplied MIT campus toolkit geometry utilities, Three.js and the Jersey 10 and Nunito Sans typefaces.
+Map database © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The derived data.json database is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The HTML includes licence notices for the supplied MIT campus toolkit geometry utilities, Three.js and the Barlow and Barlow Condensed typefaces.
 
 The interaction reference was [Stanford Simulator](https://stanfordsimulator.com/). Architecture references include [David Dixon’s view of Whitworth Hall](https://commons.wikimedia.org/wiki/File:Universtity_Of_Manchester_Whitworth_Hall.jpg), the [University’s history of the hall](https://www.manchester.ac.uk/about/history-heritage/history/buildings/whitworth-hall/) and the [University’s campus guide](https://www.manchester.ac.uk/study/student-life/campus/finding-your-way/). The models and illustrations are drawn in code. No reference photographs are included.
 

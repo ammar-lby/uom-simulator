@@ -84,11 +84,34 @@ let camera = new T.PerspectiveCamera(55, 1, 0.12, 640),
   aspect = 1,
   state = 'menu',
   time = 0
+// Build the city in slices, handing back to the browser between them so the loading screen keeps moving
+let lastPaint = 0
+async function progress(pct, text) {
+  $('load').style.setProperty('--p', pct + '%')
+  $('loadPct').textContent = Math.round(pct) + '%'
+  if (text) $('loadText').textContent = text
+  if (performance.now() - lastPaint < 40) return
+  await new Promise((go) => {
+    requestAnimationFrame(() => setTimeout(go))
+    setTimeout(go, 120) // background tabs get no animation frames
+  })
+  lastPaint = performance.now()
+}
+await progress(5, 'Laying out Oxford Road')
 let { cloud, dome } = sky()
+await progress(8, 'Raising ' + data.b.length.toLocaleString('en-GB') + ' buildings')
 buildings(registry.flatMap((r) => r.ids))
+await progress(24, 'Building Whitworth Hall and the arch')
 landmarks()
-let base = ground(),
-  buses = scenery()
+for (let [i, { build, name }] of registry.entries()) {
+  await progress(28 + (46 * i) / registry.length, 'Building ' + name)
+  build()
+}
+await progress(76, 'Painting the streets')
+let base = ground()
+await progress(86, 'Planting trees')
+let buses = scenery()
+await progress(92, 'Putting up the signs')
 let style = [0, 1, 0, 0],
   found = new Set()
 try {
@@ -221,23 +244,52 @@ function survey(x, z) {
 }
 resize()
 addEventListener('resize', resize)
+// The camera trails the player and the mouse slightly, which hides uneven frames and hard stops
+let step = 1 / 60
+const eye = { x: 0, z: 0, y: 0, yaw: 0, pitch: 0, side: 1, fov: 62 }
+function ease(dt) {
+  step = dt
+  let k = (rate) => 1 - Math.exp(-dt * rate),
+    dx = pos.x - eye.x,
+    dz = pos.z - eye.z
+  if (still || dx * dx + dz * dz > 60) {
+    Object.assign(eye, { x: pos.x, z: pos.z, y: jump, yaw, pitch })
+    return
+  }
+  let turn = Math.atan2(Math.sin(yaw - eye.yaw), Math.cos(yaw - eye.yaw)),
+    follow = k(firstPerson ? 60 : riding ? 13 : 16)
+  eye.x += dx * follow
+  eye.z += dz * follow
+  eye.y += (jump - eye.y) * k(18)
+  eye.yaw += turn * k(34)
+  eye.pitch += (pitch - eye.pitch) * k(34)
+}
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches
+let reel = 0
+const shots = [
+  { name: 'Whitworth Hall', from: [-34, 5, 60], to: [-20, 9, 62], look: [3, 16, 0], view: 54 },
+  { name: 'Manchester Museum', from: [64, 3, 32], to: [74, 5, 34], look: [87, 11, 2], view: 58 },
+  { name: 'University Green', from: [226, 3, -76], to: [230, 6, -54], look: [262, 8, -38], view: 56 },
+  { name: 'Holy Name Church', from: [-226, 3, 26], to: [-214, 6, 20], look: [-196, 25, 62], view: 64 },
+  { name: 'Manchester School of Art', from: [602, 3, -18], to: [594, 6, -34], look: [553, 9, -56], view: 54 },
+  { name: 'Manchester Met Business School', from: [646, 3, -70], to: [642, 6, -84], look: [680, 13, -120], view: 58 },
+]
 function display() {
   let fov = 55
   if (state != 'play') bike.visible = false
   if (state == 'menu') {
     actor.visible = false
-    let t = clock * 0.11,
-      pan = Math.sin(t)
-    if (aspect > 1) {
-      camera.position.set(-25 + pan * 3, 7 + Math.sin(t * 0.7), 60)
-      camera.lookAt(-11 - aspect * 4.9, 18, 1)
-      fov = 60
-    } else {
-      camera.position.set(-19, 4, 55)
-      camera.lookAt(2, 10, 3)
-      fov = 78
-    }
-    shadow(0, 0)
+    // Slow cuts between landmarks, dipping to dark at each change
+    let n = still ? 0 : Math.floor(reel / 10) % shots.length,
+      k = still ? 0.5 : (reel % 10) / 10,
+      { name, from, to, look: at, view: f } = shots[n],
+      edge = still || reel < 1 ? 1 : Math.min(1, k / 0.06, (1 - k) / 0.06)
+    $('veil').style.opacity = (1 - edge).toFixed(2)
+    if ($('shot').textContent !== name) $('shot').textContent = name
+    camera.position.set(...from.map((v, i) => v + (to[i] - v) * k))
+    camera.lookAt(...at)
+    fov = aspect > 1 ? f : f + 16
+    shadow((from[0] + at[0]) / 2, (from[2] + at[2]) / 2)
   } else if (state == 'custom') {
     actor.visible = true
     actor.position.set(0, 0, 29)
@@ -262,38 +314,52 @@ function display() {
       actor.rotation.set(0, face, lean, 'YXZ')
       actor.userData.ride(travelled * 1.1)
     } else actor.rotation.set(0, face, 0)
-    let h = 1.74 + jump * 0.62,
-      co = Math.cos(pitch)
-    camera.position.set(
-      pos.x + Math.sin(yaw) * dist * co,
-      h + Math.sin(pitch) * dist,
-      pos.z + Math.cos(yaw) * dist * co,
-    )
+    let h = 1.74 + eye.y * 0.62,
+      co = Math.cos(eye.pitch),
+      place = () =>
+        camera.position.set(
+          eye.x + Math.sin(eye.yaw) * dist * co,
+          h + Math.sin(eye.pitch) * dist,
+          eye.z + Math.cos(eye.yaw) * dist * co,
+        )
+    place()
+    // The camera trails the player, so check where it really is as well
+    while (dist > 0.5 && solid(camera.position.x, camera.position.z, camera.position.y)) {
+      dist -= 0.2
+      place()
+    }
     if (firstPerson) {
-      camera.position.set(pos.x, 1.69 + jump, pos.z)
-      camera.rotation.set(-pitch, yaw, 0, 'YXZ')
-    } else camera.lookAt(pos.x, h, pos.z)
-    fov =
-      (aspect < 1 ? 79 : firstPerson ? 74 : 62) + Math.max(0, speed - 0.6) * 11
+      camera.position.set(eye.x, 1.69 + eye.y, eye.z)
+      camera.rotation.set(-eye.pitch, eye.yaw, 0, 'YXZ')
+    } else camera.lookAt(eye.x, h, eye.z)
+    let wide = (aspect < 1 ? 79 : firstPerson ? 74 : 62) + Math.max(0, speed - 0.6) * 11
+    eye.fov += (wide - eye.fov) * (1 - Math.exp(-step * 5.6))
+    fov = eye.fov
     shadow(pos.x, pos.z)
   }
   camera.fov = fov
   camera.clearViewOffset()
+  // Leave room for the menu: subject to the right on wide screens, above it on tall ones
+  if (state == 'menu') camera.setViewOffset(1, 1, aspect > 1 ? -0.15 : 0, aspect > 1 ? 0 : 0.16, 1, 1)
+  else if ($('veil').style.opacity != 0) $('veil').style.opacity = 0
   if (state != 'menu' && state != 'custom' && !firstPerson) {
     let frac = aspect < 1 ? 0.17 : 0.091
 
     let shift =
       Math.min(0.178, 2 * Math.tan((fov * pi) / 360) * aspect * frac) *
       Math.min(1, dist / 4)
-    let sx = Math.cos(yaw) * shift * dist,
-      sz = -Math.sin(yaw) * shift * dist
-    if (
-      !solid(camera.position.x + sx, camera.position.z + sz, camera.position.y)
-    ) {
-      camera.position.x += sx
-      camera.position.z += sz
-      camera.lookAt(pos.x + sx * 0.53, 1.74 + jump * 0.62, pos.z + sz * 0.53)
-    }
+    let sx = Math.cos(eye.yaw) * shift * dist,
+      sz = -Math.sin(eye.yaw) * shift * dist,
+      open = [1, 0.75, 0.5, 0.25, 0].find(
+        (k) => !k || !solid(camera.position.x + sx * k, camera.position.z + sz * k, camera.position.y),
+      )
+    // Slide back over the shoulder once there is room, and never into a wall
+    eye.side = Math.min(open, eye.side + (open - eye.side) * (1 - Math.exp(-step * 5)))
+    sx *= eye.side
+    sz *= eye.side
+    camera.position.x += sx
+    camera.position.z += sz
+    camera.lookAt(eye.x + sx * 0.53, 1.74 + eye.y * 0.62, eye.z + sz * 0.53)
   }
   camera.updateProjectionMatrix()
   cloud.position.copy(camera.position)
@@ -1090,7 +1156,7 @@ function update(dt) {
   sprinting = !!sprint && len > 0.05
   yaw += dt * 2.32 * (held('KeyQ') - held('KeyE'))
   const damp =
-    1 - Math.exp(-dt * (riding ? (len > 0.05 ? 4.2 : 2.6) : len > 0.05 ? 23 : 33))
+    1 - Math.exp(-dt * (riding ? (len > 0.05 ? 4.2 : 2.6) : len > 0.05 ? 13 : 15))
   velocity.x += (x * target - velocity.x) * damp
   velocity.y += (z * target - velocity.y) * damp
   if (velocity.length() < 0.03) velocity.set(0, 0)
@@ -1101,7 +1167,7 @@ function update(dt) {
   if (velocity.lengthSq() > 0) {
     let dif = Math.atan2(dx, dz) - face
     dif = Math.atan2(Math.sin(dif), Math.cos(dif))
-    face += dif * Math.min(1, dt * (riding ? 9 : 16))
+    face += dif * Math.min(1, dt * (riding ? 9 : 12))
     lean +=
       (T.MathUtils.clamp(-dif * 0.9, -0.32, 0.32) - lean) * Math.min(1, dt * 7)
     let n = Math.ceil(Math.hypot(dx, dz) / 0.21)
@@ -1134,6 +1200,7 @@ function update(dt) {
   }
   let desired = zoom + speed * 0.48 + (riding ? 1.1 : 0),
     co = Math.cos(pitch)
+  let wall = false
   for (let t = 0.3; t < desired; t += 0.18) {
     let y = 1.74 + jump * 0.62 + t * Math.sin(pitch)
     if (
@@ -1141,10 +1208,13 @@ function update(dt) {
       solid(pos.x + Math.sin(yaw) * co * t, pos.z + Math.cos(yaw) * co * t, y)
     ) {
       desired = t - 0.2
+      wall = true
       break
     }
   }
-  dist = Math.min(desired, dist + (desired - dist) * (1 - Math.exp(-12 * dt)))
+  // Never ease through a wall: come in at once, drift back out gently
+  if (wall && desired < dist) dist = desired
+  else dist += (desired - dist) * (1 - Math.exp(-dt * 5))
   for (let [i, [name, x, z]] of stops.entries())
     if (!found.has(i) && Math.hypot(pos.x - x, pos.z - z) < 2.55) {
       found.add(i)
@@ -1179,18 +1249,26 @@ for (let o of scene.children)
   }
 for (let o of [...buses, ...tokens, actor, bike, drops]) o.matrixAutoUpdate = true
 if (noGpu) auto.px = 5e5
-show('loading', false)
-show('play', true)
-show('edit', true)
-show('startTravel', true)
-show('startBoard', true)
-let last = performance.now()
+await progress(96, 'Switching on the lights')
+display()
+await progress(100, 'Ready')
+for (let id of ['menu', 'footer', 'shade', 'top']) show(id, true)
+$('load').classList.add('done')
+setTimeout(() => $('load').remove(), 1100)
+let last = performance.now(),
+  smooth = 1 / 60
 function frame(now) {
   if (state === 'play' || state === 'menu') pace(now - last)
-  let dt = Math.min((now - last) / 1000, 0.085)
+  // Average out small timing wobbles between frames
+  let raw = Math.min(Math.max(now - last, 0) / 1000, 0.085),
+    dt = (smooth += (raw - smooth) * (Math.abs(raw - smooth) > 0.012 ? 1 : 0.2))
   last = now
   if (['menu', 'custom', 'play'].includes(state)) clock += dt
-  if (state === 'play') update(Math.max(dt, 1e-4))
+  if (state === 'menu') reel += dt
+  if (state === 'play') {
+    update(Math.max(dt, 1e-4))
+    ease(dt)
+  }
   if (
     !['atlas', 'pause', 'board', 'card', 'result'].includes(state) ||
     renderer.shadowMap.needsUpdate

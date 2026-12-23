@@ -6,12 +6,13 @@ let code = esbuild.buildSync({
   minify: true,
   write: false,
   legalComments: 'none',
-  target: 'es2020',
+  format: 'esm',
+  target: 'es2022',
 }).outputFiles[0].text
 let html = fs.readFileSync('page.html', 'utf8')
 for (let [tag, name, weight] of [
-  ['FREDOKA', 'jersey-10', 400],
-  ['NUNITO', 'nunito-sans', 800],
+  ['FREDOKA', 'barlow-condensed', 700],
+  ['NUNITO', 'barlow', 600],
 ])
   html = html.replace(
     tag,
@@ -29,8 +30,8 @@ for (let [tag, name, weight] of [
 let notices = [
   'campus-toolkit',
   'node_modules/three',
-  'node_modules/@fontsource/jersey-10',
-  'node_modules/@fontsource/nunito-sans',
+  'node_modules/@fontsource/barlow-condensed',
+  'node_modules/@fontsource/barlow',
 ]
   .map((f) => f + '\n' + fs.readFileSync(f + '/LICENSE', 'utf8'))
   .join('\n\n')
@@ -44,4 +45,4 @@ html = html
       '\n--></head>',
   )
 fs.mkdirSync('dist', { recursive: true })
-fs.writeFileSync('dist/Manchester Simulator.html', html)
+fs.writeFileSync('dist/Oxford Road.html', html)
