@@ -17,6 +17,7 @@ import {
   onRoad,
   mat,
   env,
+  sunAt,
   cullable,
 } from './world'
 export const sunlight = new T.DirectionalLight(0xffe1b4, 2.24),
@@ -43,11 +44,17 @@ export function sky() {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { high: env.high, low: env.low },
+      uniforms: { high: env.high, mid: env.mid, low: env.low, sun: env.sun, at: { value: sunAt.clone().normalize() } },
       vertexShader:
         'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 dir; uniform vec3 high,low;void main(){
- float y=normalize(dir).y;gl_FragColor=vec4(mix(low,high,floor(20.*smoothstep(-.05,.73,y))/20.),1.);
+      fragmentShader: `varying vec3 dir; uniform vec3 high,mid,low,sun,at;void main(){
+ vec3 d=normalize(dir);float y=floor(d.y*46.+.5)/46.;
+ vec3 c=mix(mix(low,mid,smoothstep(.0,.26,y)),high,smoothstep(.16,.78,y));
+ // Warm glow round the sun, cooler sky opposite it
+ float s=dot(d,at);c=mix(c,mix(mid,high,.45),.34*smoothstep(.1,-.9,s)*(1.-smoothstep(0.,.5,y)));
+ c=mix(c,low,.75*pow(max(s,0.),7.));c=mix(c,sun,.8*pow(max(s,0.),90.));
+ c=mix(c,vec3(1.,.97,.84),smoothstep(.99885,.99905,s));
+ gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`,
     }),
@@ -239,11 +246,13 @@ export function scenery() {
   })
   for (let [x, z] of entries) post(x, z)
   let charcoal = '#32405b'
+  let pools = []
   function lamp(x, z, flag) {
+    pools.push([x, z])
     b.cyl(charcoal, x, 3.45, z, 0.096, 6.9, 0.064)
     b.cyl(charcoal, x, 0.48, z, 0.19, 0.96, 0.15)
     b.box(charcoal, x, 6.96, z, 0.2, 0.15, 1.15)
-    b.box('#fff5c5', x, 6.88, z, 0.19, 0.1, 1)
+    b.box('#fffbe0', x, 6.88, z, 0.19, 0.1, 1)
     if (flag) {
       b.box(charcoal, x + 0.69, 6.48, z, 1.62, 0.082, 0.085)
       b.box('#572290', x + 0.76, 4.97, z, 1.27, 2.94, 0.068)
@@ -282,6 +291,24 @@ export function scenery() {
     let far = roadZ(x + 10) + 6
     if (!onRoad(x, roadZ(x) - 6.2, 0.6)) lamp(x, roadZ(x) - 6.2, Math.abs(x) < 215)
     if (x % 2 && !onRoad(x + 10, far, 0.6)) lamp(x + 10, far, false)
+  }
+  // Pools of lamplight on the pavement, in one draw call
+  {
+    let c = canvas(128),
+      g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
+    g.addColorStop(0, '#ffd08aa8')
+    g.addColorStop(0.45, '#ffb65c4d')
+    g.addColorStop(1, '#ffb65c00')
+    c.fillStyle = g
+    c.fillRect(0, 0, 128, 128)
+    let o = new T.InstancedMesh(
+      new T.PlaneGeometry(11, 11).rotateX(-pi / 2),
+      new T.MeshBasicMaterial({ map: texture(c), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, opacity: 0.55 }),
+      pools.length,
+    )
+    pools.forEach(([x, z], i) => o.setMatrixAt(i, new T.Matrix4().setPosition(x, 0.045, z)))
+    o.frustumCulled = false
+    scene.add(o)
   }
   for (let [x, z] of data.benches.concat([
     [-14, -29],
@@ -376,7 +403,7 @@ export function scenery() {
     pi / 2,
     bus,
   )
-  return [0, 1, 2, 3].map((i) => (i ? scene.add(bus.clone()) && scene.children.at(-1) : bus))
+  return [0, 1, 2, 3, 4, 5].map((i) => (i ? scene.add(bus.clone()) && scene.children.at(-1) : bus))
 }
 export function bee() {
   let b = new Batch()
@@ -541,6 +568,7 @@ export function person(style, extra = true) {
   )
   blob.castShadow = false
   blob.position.y = 0.022
+  root.userData.blob = blob
   root.userData.pose = (t, rate, jump = 0) => {
     let a = Math.sin(t) * rate
     torso.position.y = 0.041 * Math.abs(Math.sin(t)) * rate + jump

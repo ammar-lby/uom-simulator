@@ -56,6 +56,10 @@ The loading screen is a drawn skyline of the landmarks (`tools/skyline.py`), and
 
 The map covers the University campus, the RNCM and the Aquatics Centre. An earlier version ran on to All Saints and the Mancunian Way. That end was removed to spend the detail on the Main Library and the Old Quadrangle.
 
+It is always sunset. The sun sits where it lights the Oxford Road fronts, which is the opening view, so it is not in its true western position. Windows are part lit and the street lamps are on.
+
+Buses are solid and can knock the player over. It is played as slapstick: a tumble, then back on the pavement after about two seconds. It costs time in a mission and ends the coffee run.
+
 ## Smoothness
 
 - The camera follows the player and mouse through short frame-rate-independent easing. It moves in at once when a wall is behind it and drifts back out.

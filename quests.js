@@ -179,9 +179,8 @@ export function quests(api) {
     start(m) {
       q.stop()
       if (!unlocked(m)) return
-      run = { trail: [], m, i: 0, t: 0, coffee: 100, objs: [], group: [], light: api.light() }
-      if (m.rain) api.setLight(3)
-      else if (m.grad) api.setLight(1)
+      run = { trail: [], m, i: 0, t: 0, coffee: 100, objs: [], group: [] }
+      if (m.rain) api.setRain(true)
       api.place(m.start, m)
       for (let i = 0; i < (m.group || 0); i++) {
         let o = person([i + 1, (i * 2) % 5, i, i % 3], false)
@@ -204,11 +203,11 @@ export function quests(api) {
     },
     stop(msg) {
       if (!run) return
-      let { light } = run
+      let { rain } = run.m
       clear()
       run = null
       api.release()
-      if (api.light() != light) api.setLight(light)
+      if (rain) api.setRain(false)
       if (msg) api.toast(msg)
     },
     finish() {
@@ -244,6 +243,10 @@ export function quests(api) {
       api.mode('result')
     },
     // What F does right now, or null
+    // Hit by a bus. Only the coffee run can't carry on.
+    bump() {
+      if (run?.m.coffee) q.fail('The 42 got your coffee')
+    },
     context() {
       if (run?.m.camera) return 'Take photo'
       return near ? 'Read about ' + near[0] : null

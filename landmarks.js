@@ -46,11 +46,14 @@ export function landmarks() {
     pts.push([x - r, y + (below ? h : 0)], [x + r, y + (below ? h : 0)])
     poly(col, pts, z, d)
   }
+  let panes = 0
   function window(x, y, z, w, h, kind = 0) {
+    // Some rooms have their lights on
+    let lit = kind != 1 && (panes++ * 7) % 11 < 4
     arch(edge, x, y - 0.14, z, w + 0.35, h + 0.31, 0.15)
     arch(shade, x, y, z + 0.13, w, h, 0.095)
     arch(
-      kind === 1 ? '#442d38' : glass,
+      kind === 1 ? '#442d38' : lit ? '#e8a552' : glass,
       x,
       y + 0.05,
       z + 0.21,
@@ -59,7 +62,7 @@ export function landmarks() {
       0.04,
     )
     if (kind != 1) {
-      box(blue, x, y + h * 0.63, z + 0.26, w * 0.74, h * 0.28, 0.03)
+      box(lit ? '#ffd795' : blue, x, y + h * 0.63, z + 0.26, w * 0.74, h * 0.28, 0.03)
       box(sand, x, y + h * 0.5, z + 0.29, 0.072, h - 0.16, 0.07)
       for (let i = 1; i <= Math.floor(h / 2); i++)
         box(

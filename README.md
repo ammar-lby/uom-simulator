@@ -8,9 +8,11 @@ Explore the University of Manchester campus and Oxford Road in 3D. The streets a
 
 ![Main Library in the game](preview-library.jpg)
 
+![Being hit by the 42 bus](preview-bus.jpg)
+
 ![The Old Quadrangle in the game](preview-quad.jpg)
 
-![Alliance Manchester Business School in the game](preview-ambs.jpg)
+![University Green, under Alliance Manchester Business School](preview-ambs.jpg)
 
 ![Manchester Museum in the game](preview-museum.jpg)
 
@@ -31,7 +33,7 @@ Download [Manchester Simulator.html](dist/Manchester%20Simulator.html) with GitH
 | Teleport | T or M opens the map. Pick any of the 19 markers or press 1–9 for the first nine. |
 | Pause and settings | P or Esc |
 
-On a touchscreen, use the left stick, swipe to look, tap Run to toggle sprinting, Bike to hop on or off, and Jump. Use the Teleport button to choose a destination. In the pause menu, change the time of day, look sensitivity, weather, camera or detail level. Detail is on Auto, which adjusts the picture size to keep the game smooth. The pause menu shows the frame rate and graphics chip.
+On a touchscreen, use the left stick, swipe to look, tap Run to toggle sprinting, Bike to hop on or off, and Jump. Use the Teleport button to choose a destination. In the pause menu, change the look sensitivity, camera or detail level. Detail is on Auto, which adjusts the picture size to keep the game smooth. The pause menu shows the frame rate and graphics chip.
 
 The first bee is under Whitworth Arch. Green pins mark bees you’ve already found. Grey pins are extra destinations. After you find all eight bees, you can restart the trail on the map. The browser stores your character, collected bees and control preferences locally when storage is available. Moving the HTML file or using another browser profile can start a new save.
 
@@ -47,6 +49,8 @@ The first bee is under Whitworth Arch. Green pins mark bees you’ve already fou
 | Brolly rescue | Hand umbrellas to five soaked students in the rain |
 | Oxford Road time trial | Ride thirteen gates from the Academy to the edge of the city centre |
 | Graduation day | Unlocks last, with cap, gown and confetti |
+
+Watch the road. The 42 bus will hit you if you walk in front of it, and it only sounds its horn once.
 
 Each timed mission has gold, silver and bronze times. Twenty-one black signs around campus fill the field guide.
 

@@ -9,10 +9,14 @@ export const scene = new T.Scene(),
   grid = new Grid(12)
 // Shared by the sky and every glazed surface, so windows reflect the current light.
 export const env = {
-  high: { value: new T.Color('#448dea') },
-  low: { value: new T.Color('#b9e9ff') },
-  night: { value: 0 },
+  high: { value: new T.Color('#5a63bd') },
+  mid: { value: new T.Color('#ee8f93') },
+  low: { value: new T.Color('#ffbf70') },
+  sun: { value: new T.Color('#fff0b8') },
+  night: { value: 0.42 },
 }
+// Offset from the viewer to the setting sun. It lights the Oxford Road fronts.
+export const sunAt = new T.Vector3(-118, 47, 104)
 export function canvas(w, h = w) {
   let c = document.createElement('canvas')
   c.width = w

@@ -154,7 +154,7 @@ button{transition:transform .18s ease,background-color .18s ease,filter .18s eas
 <div class="help">WASD or arrows to move · Shift to sprint · Space to jump · Q / E to turn · Scroll to zoom · C to switch view · T to teleport · B to ride a bike · J for missions · F to read signs or take photos</div>
 <div class="touchhelp">Move with the stick and swipe to look. Tap Run to toggle sprinting and Bike to hop on or off.</div>
 <label class="slider">Look sensitivity <input type="range" id="sens" min="30" max="200" step="5" value="100"><output id="sensVal">100%</output></label>
-<div class="settings"><button id="styleBtn">Pixels · Classic</button><button id="cameraBtn">Third person</button><button id="time">Light · Day</button><button id="lockBtn">Mouse look</button></div>
+<div class="settings"><button id="styleBtn">Pixels · Classic</button><button id="cameraBtn">Third person</button><button id="lockBtn">Mouse look</button></div>
 <p id="perf" class="help" style="opacity:.75"></p><button class="big primary" id="resume">Resume</button><button class="big" id="pauseBoard">Missions</button><button class="big" id="pauseTravel">Teleport</button><button class="big" id="reset">Return to the arch</button><button class="big" id="home">Title screen</button></section></div>
 <script>
 function loadFail(msg){var t=document.getElementById('loadText');t.textContent=/webgl/i.test(msg)?'This needs WebGL 2. Turn on graphics acceleration in your browser settings, or try another browser.':'Something went wrong while loading: '+msg;document.getElementById('loadPct').textContent=''}

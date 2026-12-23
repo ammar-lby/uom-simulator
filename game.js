@@ -12,6 +12,7 @@ import {
   collide,
   roadZ,
   env,
+  sunAt,
   cull,
   reach,
   finishSigns,
@@ -83,7 +84,7 @@ let camera = new T.PerspectiveCamera(55, 1, 0.12, 640),
   clock = 0,
   aspect = 1,
   state = 'menu',
-  time = 0
+  wet = false
 // Build the city in slices, handing back to the browser between them so the loading screen keeps moving
 let lastPaint = 0
 async function progress(pct, text) {
@@ -178,7 +179,7 @@ function shadow(x, z) {
   sunlight.target.position.copy(lightAt)
   sunlight.position
     .copy(lightAt)
-    .add(time === 1 ? new T.Vector3(-105, 61, 92) : new T.Vector3(-68, 112, 84))
+    .add(sunAt)
   renderer.shadowMap.needsUpdate = true
 }
 // Auto keeps the frame rate up by moving the render size between these pixel counts
@@ -221,7 +222,7 @@ function pace(ms) {
       auto.tier++
       reach.far = [430, 300, 210][auto.tier]
       reach.detail = [62, 40, 22][auto.tier]
-      setLight(time)
+      setRain(wet)
       lastCull.x = 1e9
     } else auto.done = true
   } else if (avg < 17.4 && auto.hold < 0 && auto.px < auto.max && ++auto.fast > 3) {
@@ -311,6 +312,19 @@ function display() {
       actor.rotation.set(0, face, lean, 'YXZ')
       actor.userData.ride(travelled * 1.1)
     } else actor.rotation.set(0, face, 0)
+    actor.userData.blob.visible = !knock
+    if (knock) {
+      // Turn about the waist, limbs flailing in the air
+      let a = knock.spin,
+        mid = jump + 1 - 0.68 * Math.min(1, knock.t * 1.5)
+      actor.userData.pose(jump > 0 ? knock.t * 17 : 0.9, jump > 0 ? 1.3 : 0.5)
+      actor.rotation.set(-a, face, 0, 'YXZ')
+      actor.position.set(pos.x + Math.sin(a) * Math.sin(face), mid - Math.cos(a), pos.z + Math.sin(a) * Math.cos(face))
+      if (riding) {
+        bike.position.set(pos.x - knock.out, jump * 0.5 + 0.12, pos.z)
+        bike.rotation.set(0, face + a * 0.4, 1.45, 'YXZ')
+      }
+    }
     let h = 1.74 + eye.y * 0.62,
       co = Math.cos(eye.pitch),
       place = () =>
@@ -358,6 +372,11 @@ function display() {
     camera.position.z += sz
     camera.lookAt(eye.x + sx * 0.53, 1.74 + eye.y * 0.62, eye.z + sz * 0.53)
   }
+  if (knock && !still && knock.t < 0.45) {
+    let k = (0.45 - knock.t) * 0.3
+    camera.position.x += Math.sin(clock * 91) * k
+    camera.position.y += Math.sin(clock * 73) * k
+  }
   camera.updateProjectionMatrix()
   cloud.position.copy(camera.position)
   cloud.rotation.y = clock * 0.003
@@ -391,18 +410,14 @@ function display() {
       show ? s : 0,
     )
   }
-  // Two buses each way, keeping left on the real road line
   for (let [i, bus] of buses.entries()) {
-    let dir = i % 2 ? -1 : 1,
-      s = (clock * 8.8 + i * 340 + (i ? 0 : 578)) % 1360,
-      x = dir > 0 ? s - 560 : 800 - s,
-      slope = (roadZ(x + 4) - roadZ(x - 4)) / 8
-    bus.position.set(x, 0, roadZ(x) - 1.99 * dir)
+    let { x, z, dir, slope } = busAt(i),
+      dx = camera.position.x - x,
+      dz = camera.position.z - z - slope * dx
+    bus.position.set(x, 0, z)
     bus.rotation.y = -Math.atan(slope) + (dir < 0 ? pi : 0)
-    let gap = Math.hypot(x - camera.position.x, bus.position.z - camera.position.z)
-    bus.visible =
-      gap < reach.far &&
-      (Math.hypot(x - pos.x, bus.position.z - pos.z) > 6 || state == 'menu')
+    // Not drawn while the camera itself is inside one
+    bus.visible = Math.hypot(dx, dz) < reach.far && !(Math.abs(dx) < 5.8 && Math.abs(dz) < 1.7 && camera.position.y < 4.6)
   }
   for (let [i, o] of tokens.entries()) {
     o.visible = state == 'play' && !found.has(i)
@@ -447,7 +462,7 @@ function rainSound() {
     src.connect(f).connect(hiss).connect(audio.destination)
     src.start()
   }
-  hiss.gain.value = !muted && time == 3 ? 0.035 : 0
+  hiss.gain.value = !muted && wet ? 0.035 : 0
 }
 function soundIcon() {
   $('sound').innerHTML =
@@ -596,6 +611,7 @@ function editor() {
 function go(i) {
   quest.stop('Mission ended')
   let [name, x, z, u, v, a] = destinations[i]
+  knock = null
   pos.set(u, 0, v)
   yaw = a
   face = pi + yaw
@@ -649,35 +665,27 @@ $('startTravel').onclick =
   $('pauseTravel').onclick =
     () => mode('atlas')
 $('score').onclick = $('mapBtn').onclick = () => mode('atlas')
-function setLight(t) {
-  time = t
-  $('time').textContent = 'Light · ' + ['Day', 'Sunset', 'Dusk', 'Rain'][time]
-  let [top, low, sun, hemi, power] = [
-    ['#448dea', '#b9e9ff', '#ffe1b4', '#fff8ff', 1.92],
-    ['#a38be0', '#ffcb91', '#ff9955', '#ffbfcb', 1.4],
-    ['#232a63', '#a685ce', '#b9aeff', '#858ed1', 1],
-    ['#75899f', '#bcc8d1', '#dfe5ee', '#e2e8f0', 1.75],
-  ][time]
-  env.high.value.set(top)
-  env.low.value.set(low)
-  env.night.value = [0, 0.25, 1, 0.16][time]
-  scene.fog.color.set(time ? low : '#d6ecff')
-  skyLight.color.set(hemi)
-  skyLight.groundColor.set(time ? top : '#eadfce')
-  skyLight.intensity = power
-  sunlight.color.set(sun)
-  sunlight.intensity = [2.03, 2.03, 0.8, 0.7][time]
-  scene.fog.density = Math.max(time == 3 ? 0.0062 : 0, 1.8 / reach.far)
-  drops.visible = time == 3
-  for (let o of cloud.children)
-    o.material.color.set(['#ffffff', '#ffd9c4', '#8c80b8', '#9aa6b2'][time])
+// It is always sunset. Rain only comes with the umbrella mission.
+function setRain(on) {
+  wet = on
+  env.high.value.set(on ? '#5d5a86' : '#5a63bd')
+  env.mid.value.set(on ? '#a78296' : '#ee8f93')
+  env.low.value.set(on ? '#e0a68e' : '#ffbf70')
+  env.sun.value.set(on ? '#c98f78' : '#fff0b8')
+  env.night.value = on ? 0.6 : 0.42
+  scene.fog.color.set(on ? '#c79a92' : '#f7b78c')
+  scene.fog.density = Math.max(on ? 0.0062 : 0, 1.8 / reach.far)
+  skyLight.color.set(on ? '#d9b7c4' : '#ffc9c4')
+  skyLight.groundColor.set(on ? '#8a7f9c' : '#a78fc0')
+  skyLight.intensity = on ? 1.5 : 1.55
+  sunlight.color.set('#ff9a50')
+  sunlight.intensity = on ? 0.7 : 2.35
+  drops.visible = on
+  for (let o of cloud.children) o.material.color.set(on ? '#a58d9f' : '#ffc3b0')
   rainSound()
   lightAt.x = 999
 }
-$('time').onclick = () => {
-  setLight((time + 1) % 4)
-  resume()
-}
+setRain(false)
 const chart = canvas(2048),
   orient = -2.067,
   scale = 2048 / 1600
@@ -880,7 +888,7 @@ function label() {
   $('location').textContent = name
 }
 function leap() {
-  if (jump < 0.001 && vy <= 0) {
+  if (jump < 0.001 && vy <= 0 && !knock) {
     vy = riding ? 4.3 : 5.9
     jumped = true
     tone(330, 0.17)
@@ -1099,14 +1107,14 @@ const quest = quests({
   toast,
   tone,
   mode,
-  setLight,
+  setRain,
   yaw: () => yaw,
-  light: () => time,
   place([x, z, a], m) {
     pos.set(x, 0, z)
     yaw = a
     face = pi + a
     pitch = 0.1
+    knock = null
     vy = jump = speed = 0
     if (m.grad) dress([style[0], style[1], style[2], 3])
     mode('play')
@@ -1131,11 +1139,90 @@ $('toBoard').onclick = () => mode('board')
 $('act').onclick = () => quest.act()
 $('bike').onclick = () => ride()
 let nextMap = 0
+// Three buses each way, keeping left on the real road line
+function busAt(i) {
+  let dir = i % 2 ? -1 : 1,
+    s = (clock * 8.8 + i * 227 + (i ? 0 : 578)) % 1360,
+    x = dir > 0 ? s - 560 : 800 - s
+  return { x, z: roadZ(x) - 1.99 * dir, dir, slope: (roadZ(x + 4) - roadZ(x - 4)) / 8 }
+}
+// Look both ways. A bus sends you flying, then you pick yourself up on the pavement.
+let knock = null,
+  safe = 0,
+  nextHorn = 0,
+  hits = 0
+try {
+  hits = +localStorage.mcrBus || 0
+} catch {}
+function traffic() {
+  if (knock || clock < safe) return
+  for (let i = 0; i < buses.length; i++) {
+    let b = busAt(i),
+      dx = pos.x - b.x,
+      side = pos.z - b.z - b.slope * dx,
+      ahead = dx * b.dir
+    if (ahead > 5.6 && ahead < 30 && Math.abs(side) < 2.1 && clock > nextHorn) {
+      nextHorn = clock + 5
+      for (let d of [0, 0.34]) tone(370, 0.28, d, 0.09), tone(466, 0.28, d, 0.09)
+    }
+    if (Math.abs(dx) > 5.65 || Math.abs(side) > 1.62 || jump > 4) continue
+    let front = ahead > 4.2,
+      out = side < 0 ? -1 : 1
+    knock = { t: 0, vx: b.dir * (front ? 12 : 4), vz: out * (front ? 3.4 : 6), out, turn: front ? 9.5 : 5, spin: 0 }
+    vy = front ? 8.2 : 4.4
+    jump = Math.max(jump, 0.05)
+    velocity.set(0, 0)
+    face = Math.atan2(-b.dir, 0)
+    tone(74, 0.34, 0, 0.3)
+    tone(51, 0.5, 0.03, 0.3)
+    tone(196, 0.12, 0, 0.1)
+    hits++
+    try {
+      localStorage.mcrBus = hits
+    } catch {}
+    toast(
+      hits == 1
+        ? 'Hit by the 42 to Piccadilly. Look both ways!'
+        : ['The 42 strikes again', 'The 42 stops for no one', 'You found the 42 the hard way', 'That’s one way to catch a bus'][hits % 4] + ' · Hit ' + hits + ' times',
+    )
+    quest.bump()
+    return
+  }
+}
+function tumble(dt) {
+  knock.t += dt
+  if (jump > 0) knock.spin += knock.turn * dt
+  else {
+    let slow = Math.exp(-dt * 5)
+    knock.vx *= slow
+    knock.vz *= slow
+    // Settle flat on the floor
+    let flat = Math.round((knock.spin - pi / 2) / TAU) * TAU + pi / 2
+    knock.spin += (flat - knock.spin) * (1 - Math.exp(-dt * 14))
+  }
+  let n = Math.ceil((Math.hypot(knock.vx, knock.vz) * dt) / 0.2) || 1
+  for (let i = 0; i < n; i++) {
+    pos.x = Math.min(504, pos.x + (knock.vx * dt) / n)
+    pos.z += (knock.vz * dt) / n
+    collide(pos)
+  }
+  if (knock.t < 2.3 || jump > 0) return
+  // Back on your feet at the nearest kerb
+  for (let d = 5.4; d < 12 && Math.abs(pos.z - roadZ(pos.x)) < d; d += 0.4) {
+    let z = roadZ(pos.x) + knock.out * d
+    if (solid(pos.x, z)) continue
+    pos.z = z
+    break
+  }
+  knock = null
+  safe = clock + 2.5
+}
 function update(dt) {
   const held = (...codes) => (codes.some((k) => keys.has(k)) ? 1 : 0)
   let x = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + joy[0],
-    z = held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp') + joy[1],
-    len = Math.hypot(x, z)
+    z = held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp') + joy[1]
+  if (knock) x = z = 0
+  let len = Math.hypot(x, z)
   let sprint = running || held('ShiftLeft', 'ShiftRight'),
     target =
       (riding ? (sprint ? 18.5 : 11.5) : sprint ? 12.6 : 5.65) /
@@ -1171,9 +1258,11 @@ function update(dt) {
         toast('Campus edge · Open the map to travel')
     }
   }
+  if (knock) tumble(dt)
   vy -= 15.2 * dt
   jump = Math.max(0, jump + vy * dt)
   if (!jump) vy = 0
+  traffic()
   const moved = Math.hypot(pos.x - oldX, pos.z - oldZ)
   speed +=
     (Math.min(1, moved / Math.max(0.0001, dt) / 9) - speed) *

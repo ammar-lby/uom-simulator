@@ -1,8 +1,8 @@
-// node tools/snap.cjs outDir name:x,y,z,tx,ty,tz[,fov[,time]] ...   Photo-match snapshots of the real scene.
+// node tools/snap.cjs outDir name:x,y,z,tx,ty,tz[,fov] ...   Photo-match snapshots of the real scene.
 const open = require('./browser.cjs'), fs = require('fs')
 const extra = `
 state='snap';show('menu',false);show('footer',false);show('shade',false);show('top',false)
-window.snap=(x,y,z,a,b,c,fov=60,t=0)=>{ if(t!==time) setLight(t)
+window.snap=(x,y,z,a,b,c,fov=60)=>{
  lastCull.x=1e9;survey(x,z);actor.visible=false;shadow((x+a)/2,(z+c)/2);renderer.shadowMap.needsUpdate=true
  renderer.setSize(1200,760,false);camera.aspect=1200/760;camera.fov=fov;camera.near=.3;camera.position.set(x,y,z);camera.lookAt(a,b,c);camera.updateProjectionMatrix()
  cloud.position.copy(camera.position);dome.position.copy(camera.position);renderer.render(scene,camera)
