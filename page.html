@@ -37,7 +37,7 @@ footer a{color:white;text-decoration:none}footer b{display:flex;align-items:cent
 #toast{bottom:15%;background:#30204cdd;padding:12px 18px;border-radius:18px;white-space:normal;text-align:center;width:max-content;max-width:85%}
 #hints{display:flex;align-items:center;bottom:20px;background:#281b42cc;padding:10px 17px;border-radius:24px;gap:14px;font-size:14px}
 kbd{background:white;text-shadow:none;color:#402860;border-radius:6px;padding:1px 5px;font:14px Body}
-.layer{display:grid;place-items:center;background:#21113677;backdrop-filter:blur(5px)}
+.layer{display:grid;place-items:center;background:#21113677;}
 .panel{background:#fffaf0;border:3px solid var(--ink);border-radius:30px;box-shadow:0 7px var(--ink);width:min(91vw,410px);padding:28px;max-height:91dvh;overflow:auto}
 h2{font:normal 36px/1 Pop;margin:0 0 21px}.panel>.big{margin:16px auto 6px;width:100%;font-size:22px}
 #custom{background:linear-gradient(90deg,#34144830,transparent);backdrop-filter:none;justify-items:start;padding-left:8vw}
@@ -52,7 +52,7 @@ h2{font:normal 36px/1 Pop;margin:0 0 21px}.panel>.big{margin:16px auto 6px;width
 @media(max-aspect-ratio:1/1){#menu{left:4%;width:92%;top:auto;bottom:11%;transform:none}h1{font-size:15.8vw}.actions{width:min(74vw,350px)}#shade{background:linear-gradient(0deg,#21113ca8,transparent 65%)}footer b{display:none}footer{justify-content:center}#custom{padding:0;align-items:end;justify-items:center;padding-bottom:14px}#custom .panel{max-height:53dvh;padding:15px 22px}#custom h2{display:none}.row button{height:30px;width:30px}.row{margin-top:4px}.pick{margin:6px 0;font-size:13px}.split{display:block}#map{max-height:40dvh;object-fit:contain}#places{display:grid;grid-template-columns:1fr 1fr}#places button{font-size:12px;padding:5px;gap:5px}#places p{grid-column:span 2}#places button b{flex:none}}
 @media(max-height:520px) and (orientation:landscape){.actions{width:215px}.big{font-size:16px;padding:.5em}#play{font-size:22px}#custom .panel{width:315px}#custom h2{display:none}.pick{display:flex;align-items:center;justify-content:space-between}.row{margin:0;gap:5px}.row button{width:26px;height:26px}.row .label{padding:0 5px}#menu{transform:translateY(-44%)}h1{font-size:14vh}footer{bottom:6px}}
 
-#view{image-rendering:pixelated;filter:saturate(1.14) contrast(1.035)}
+#view{image-rendering:pixelated}
 #menu{transform:translateY(-42%);left:3.8vw;width:min(48vw,88vh)}
 h1{font:normal min(10.7vw,18.9vh)/.71 Pop;letter-spacing:0;transform:none;margin:0 0 .31em;filter:drop-shadow(0 .054em 0 var(--ink)) drop-shadow(0 .04em 0 #29123345)}
 h1 span{white-space:nowrap;-webkit-text-stroke:.09em var(--ink);text-shadow:0 .035em #c3aff4}
@@ -131,6 +131,6 @@ h2{font-size:44px;margin-bottom:11px}
 <div class="touchhelp">Move with the stick and swipe to look. Tap Run to toggle sprinting and Bike to hop on or off.</div>
 <label class="slider">Look sensitivity <input type="range" id="sens" min="30" max="200" step="5" value="100"><output id="sensVal">100%</output></label>
 <div class="settings"><button id="styleBtn">Pixels · Classic</button><button id="cameraBtn">Third person</button><button id="time">Light · Day</button><button id="lockBtn">Mouse look</button></div>
-<button class="big primary" id="resume">Resume</button><button class="big" id="pauseBoard">Missions</button><button class="big" id="pauseTravel">Teleport</button><button class="big" id="reset">Return to the arch</button><button class="big" id="home">Title screen</button></section></div>
+<p id="perf" class="help" style="opacity:.75"></p><button class="big primary" id="resume">Resume</button><button class="big" id="pauseBoard">Missions</button><button class="big" id="pauseTravel">Teleport</button><button class="big" id="reset">Return to the arch</button><button class="big" id="home">Title screen</button></section></div>
 <script>window.onerror=function(msg){document.getElementById('loading').textContent=String(msg).includes('WebGL')?'This game needs WebGL 2. Enable graphics acceleration or open in another browser.':String(msg)}</script>
 <script>/*GAME*/</script></body></html>

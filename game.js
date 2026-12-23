@@ -12,6 +12,9 @@ import {
   collide,
   roadZ,
   env,
+  cull,
+  reach,
+  finishSigns,
 } from './world'
 import { landmarks } from './landmarks'
 import { registry } from './buildings/index'
@@ -27,20 +30,22 @@ import {
   hair,
   bicycle,
   rain,
+  crowd as makeCrowd,
+  sortTrees,
 } from './life'
 import { quests } from './quests'
 const $ = (id) => document.getElementById(id),
   view = $('view'),
   show = (id, state) => ($(id).hidden = !state)
 const fine = matchMedia('(pointer:fine)')
-let pixels = 3,
+let pixels = 4,
   sensitivity = 1,
   lockMouse = true,
   firstPerson = false,
   zoom = 5.8
 try {
   let prefs = JSON.parse(localStorage.mcrControls || '{}')
-  pixels = prefs.v == 2 ? prefs.pixels : 3
+  pixels = prefs.v == 3 ? prefs.pixels : 4
   sensitivity = prefs.sensitivity ?? 1
   lockMouse = prefs.lockMouse ?? true
   zoom = prefs.zoom ?? 5.8
@@ -48,7 +53,7 @@ try {
 function savePrefs() {
   try {
     localStorage.mcrControls = JSON.stringify({
-      v: 2,
+      v: 3,
       pixels,
       sensitivity,
       lockMouse,
@@ -56,16 +61,25 @@ function savePrefs() {
     })
   } catch {}
 }
+// Name the graphics chip first: without one, the browser draws in software and needs a lighter setup
+const gpu = (() => {
+  let gl = document.createElement('canvas').getContext('webgl2'),
+    e = gl?.getExtension('WEBGL_debug_renderer_info')
+  let name = gl ? String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : ''
+  gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  return name.replace(/^ANGLE \(/, '')
+})()
+const noGpu = /swiftshader|llvmpipe|basic render|software/i.test(gpu)
 let renderer = new T.WebGLRenderer({
   canvas: view,
-  antialias: true,
+  antialias: !noGpu,
   alpha: false,
   powerPreference: 'high-performance',
 })
 renderer.shadowMap.enabled = true
-renderer.shadowMap.type = T.PCFSoftShadowMap
+renderer.shadowMap.type = T.PCFShadowMap
 renderer.shadowMap.autoUpdate = false
-let camera = new T.PerspectiveCamera(55, 1, 0.08, 700),
+let camera = new T.PerspectiveCamera(55, 1, 0.12, 640),
   clock = 0,
   aspect = 1,
   state = 'menu',
@@ -91,18 +105,13 @@ let actor = person(style),
   phase = 0,
   dist = 5.8,
   face = pi
-let crowd = []
-for (let i = 0; i < 24; i++) {
-  let o = person([i % 6, i % 5, (i * 3) % 5, i % 3], false),
-    s = 0.76 + rand() * 0.16
-  o.scale.setScalar(s)
-  crowd.push({
-    o,
-    offset: i < 16 ? i * 24 - 155 : i * 6,
-    dir: i % 2 ? 1 : -1,
-    rate: 1 + rand() * 0.54,
-  })
-}
+let crowd = Array.from({ length: 24 }, (_, i) => ({
+  s: 0.76 + rand() * 0.16,
+  offset: i < 16 ? i * 24 - 155 : i * 6,
+  dir: i % 2 ? 1 : -1,
+  rate: 1 + rand() * 0.54,
+}))
+const people = makeCrowd(24)
 let stops = [
   ['Whitworth Arch', 0, -4, 0, 28, 0],
   ['Old Quadrangle', 11, -35, 7, -22, -0.2985],
@@ -119,7 +128,7 @@ const destinations = stops.concat([
   ['Holy Name Church', -194, 49, -190, 38, Math.PI - 0.02],
   ['Manchester Academy', -268, 27, -267, 43, 0.06],
   ['Alan Turing Building', 179, 214, 180, 190, Math.PI],
-  ['Alliance Manchester Business School', 285, 14, 238, 31, -1.17],
+  ['Alliance Manchester Business School', 297, -152, 284, -173, -2.54],
   ['Samuel Alexander Building', -115, -69, -92, -66, 1.45],
   ['National Graphene Institute', 303, 148, 338, 132, 0.95 + Math.PI / 2],
   ['Nancy Rothwell Building', 450, 148, 402, 138, 0.9 + Math.PI],
@@ -127,6 +136,8 @@ const destinations = stops.concat([
   ['Royal Northern College of Music', 380, 15, 341, 36, -0.93],
   ['All Saints Park, Manchester Met', 616, -36, 575, 17, -0.6],
   ['Manchester Met Business School', 668, -110, 652, -84, -0.55],
+  ['University Green shops', 257, -46, 238, -62, -2.27],
+  ['Oxford Road takeaways', 607, 41, 588, 31, -2.2],
 ])
 let tokens = stops.map(([name, x, z], i) => {
   let o = bee()
@@ -150,23 +161,63 @@ function shadow(x, z) {
     .add(time === 1 ? new T.Vector3(-105, 61, 92) : new T.Vector3(-68, 112, 84))
   renderer.shadowMap.needsUpdate = true
 }
+// Auto keeps the frame rate up by moving the render size between these pixel counts
+const auto = { px: 1.25e6, max: 2.1e6, min: 3.2e5, slow: 0, fast: 0, hold: 0, n: 0, sum: 0, fps: 60, tier: 0, before: 0, wasted: 0, done: false }
 function resize() {
   aspect = innerWidth / innerHeight
   camera.aspect = aspect
-  const target = [216, 344, 640, 1440][pixels]
-  const scale = Math.min(
-    pixels == 3 ? Math.min(devicePixelRatio, fine.matches ? 2 : 1.6) : devicePixelRatio,
-    target / Math.min(innerHeight, innerWidth),
-    (pixels == 3 ? 2560 : 1280) / Math.max(innerWidth, innerHeight),
-  )
-  view.style.imageRendering = pixels == 3 ? 'auto' : 'pixelated'
+  let w = innerWidth,
+    h = innerHeight,
+    dpr = devicePixelRatio,
+    scale
+  if (pixels >= 3) scale = Math.min(dpr, Math.sqrt((pixels == 3 ? 3.6e6 : auto.px) / (w * h)))
+  else scale = Math.min(dpr, [216, 344, 640][pixels] / Math.min(h, w), 1280 / Math.max(w, h))
+  view.style.imageRendering = pixels >= 3 ? 'auto' : 'pixelated'
   renderer.setPixelRatio(1)
-  renderer.setSize(
-    Math.round(innerWidth * scale),
-    Math.round(innerHeight * scale),
-    false,
-  )
+  renderer.setSize(Math.round(w * scale), Math.round(h * scale), false)
   camera.updateProjectionMatrix()
+}
+function pace(ms) {
+  if (ms > 250) return
+  auto.sum += ms
+  if (++auto.n < 40) return
+  let avg = auto.sum / auto.n
+  auto.n = auto.sum = 0
+  auto.fps = 1000 / avg
+  if (pixels != 4 || auto.done) return
+  auto.hold--
+  if (avg > 19.5) {
+    auto.fast = 0
+    // Fewer pixels only help when the graphics chip is the limit, so check that the last cut worked
+    if (auto.before && avg > auto.before * 0.94) auto.wasted++
+    auto.before = 0
+    if (auto.px > auto.min && auto.wasted < 2) {
+      auto.before = avg
+      auto.px = Math.max(auto.min, auto.px * (avg > 32 ? 0.6 : 0.8))
+      auto.hold = 25
+      resize()
+    } else if (auto.tier < 2) {
+      if (auto.wasted > 1) auto.px = Math.max(auto.px, 7e5), resize()
+      auto.tier++
+      reach.far = [430, 300, 210][auto.tier]
+      reach.detail = [95, 45, 25][auto.tier]
+      setLight(time)
+      lastCull.x = 1e9
+    } else auto.done = true
+  } else if (avg < 17.4 && auto.hold < 0 && auto.px < auto.max && ++auto.fast > 3) {
+    auto.fast = 0
+    auto.px = Math.min(auto.max, auto.px * 1.2)
+    resize()
+  }
+}
+// Distance switching runs only after the viewer has moved a few metres
+const lastCull = { x: 1e9, z: 0 }
+function survey(x, z) {
+  if (Math.hypot(x - lastCull.x, z - lastCull.z) < 7) return
+  lastCull.x = x
+  lastCull.z = z
+  cull(x, z)
+  sortTrees(x, z, [42, 26, 14][auto.tier], reach.far)
 }
 resize()
 addEventListener('resize', resize)
@@ -254,7 +305,8 @@ function display() {
       camera.position.y - ((clock * 21) % 12),
       camera.position.z,
     )
-  for (let [i, { o, offset, dir, rate }] of crowd.entries()) {
+  survey(camera.position.x, camera.position.z)
+  for (let [i, { s, offset, dir, rate }] of crowd.entries()) {
     let x =
       i < 16
         ? camera.position.x -
@@ -266,13 +318,15 @@ function display() {
       i < 16
         ? roadZ(x) + (i % 4 < 2 ? -1 : 1) * (6.95 + (i % 3) * 0.43)
         : -18 - (i % 3) * 9.2
-    o.position.set(x, 0, z)
-    o.visible =
-      Math.hypot(x - camera.position.x, z - camera.position.z) < 105 &&
-      !solid(x, z)
-    o.rotation.y =
-      ((i < 16 ? dir : Math.sign(Math.cos(clock * 0.044 + offset))) * pi) / 2
-    o.userData.pose(clock * 3.2 * rate, 0.56)
+    let show = Math.hypot(x - camera.position.x, z - camera.position.z) < 105 && !solid(x, z)
+    people.set(
+      i,
+      x,
+      z,
+      ((i < 16 ? dir : Math.sign(Math.cos(clock * 0.044 + offset))) * pi) / 2,
+      clock * 3.2 * rate + i,
+      show ? s : 0,
+    )
   }
   // Two buses each way, keeping left on the real road line
   for (let [i, bus] of buses.entries()) {
@@ -282,8 +336,10 @@ function display() {
       slope = (roadZ(x + 4) - roadZ(x - 4)) / 8
     bus.position.set(x, 0, roadZ(x) - 1.99 * dir)
     bus.rotation.y = -Math.atan(slope) + (dir < 0 ? pi : 0)
+    let gap = Math.hypot(x - camera.position.x, bus.position.z - camera.position.z)
     bus.visible =
-      Math.hypot(x - pos.x, bus.position.z - pos.z) > 6 || state == 'menu'
+      gap < reach.far &&
+      (Math.hypot(x - pos.x, bus.position.z - pos.z) > 6 || state == 'menu')
   }
   for (let [i, o] of tokens.entries()) {
     o.visible = state == 'play' && !found.has(i)
@@ -417,6 +473,9 @@ function mode(s) {
   if (s == 'atlas') atlas()
   if (s == 'custom') editor()
   if (s == 'board') quest.board()
+  if (s == 'pause')
+    $('perf').textContent =
+      Math.round(auto.fps) + ' fps · ' + renderer.domElement.width + ' × ' + renderer.domElement.height + ' · ' + gpu.slice(0, 60)
   tone(446, 0.11)
 }
 function dress(look) {
@@ -494,6 +553,9 @@ $('play').onclick = () => {
   mode('play')
   capture()
   toast(
+    noGpu
+      ? 'Your browser is running without graphics acceleration. Turn it on in browser settings for smooth play.'
+      :
     found.size == 8
       ? 'Bee trail complete! Explore freely.'
       : found.size || pos.z != 29
@@ -542,7 +604,7 @@ function setLight(t) {
   skyLight.intensity = power
   sunlight.color.set(sun)
   sunlight.intensity = [2.03, 2.03, 0.8, 0.7][time]
-  scene.fog.density = time == 3 ? 0.0062 : 0.0036
+  scene.fog.density = Math.max(time == 3 ? 0.0062 : 0, 1.8 / reach.far)
   drops.visible = time == 3
   for (let o of cloud.children)
     o.material.color.set(['#ffffff', '#ffd9c4', '#8c80b8', '#9aa6b2'][time])
@@ -553,11 +615,11 @@ $('time').onclick = () => {
   setLight((time + 1) % 4)
   resume()
 }
-const chart = canvas(4096),
+const chart = canvas(2048),
   orient = -2.067,
-  scale = 4096 / 1600
-chart.drawImage(base, 0, 0)
-chart.translate(2048, 2048)
+  scale = 2048 / 1600
+chart.drawImage(base, 0, 0, 2048, 2048)
+chart.translate(1024, 1024)
 chart.scale(scale, scale)
 for (let { r } of data.b) {
   chart.beginPath()
@@ -774,7 +836,7 @@ function leap() {
 
 function prefs() {
   $('styleBtn').textContent =
-    'Detail · ' + ['Chunky', 'Classic', 'Fine', 'Sharp'][pixels]
+    'Detail · ' + ['Chunky', 'Classic', 'Fine', 'Sharp', 'Auto'][pixels]
   $('cameraBtn').textContent = firstPerson ? 'First person' : 'Third person'
   $('lockBtn').textContent = lockMouse ? 'Mouse look' : 'Drag to look'
   $('lockBtn').hidden = !fine.matches
@@ -794,7 +856,7 @@ function toggleView() {
   prefs()
 }
 $('styleBtn').onclick = () => {
-  pixels = (pixels + 1) % 4
+  pixels = (pixels + 1) % 5
   prefs()
   savePrefs()
   resize()
@@ -1105,10 +1167,18 @@ function update(dt) {
   if (clock >= nextMap) {
     drawMap()
     label()
-    nextMap = clock + 0.095
+    nextMap = clock + 0.16
   }
 }
 
+finishSigns()
+for (let o of scene.children)
+  if (o.isMesh && o !== dome) {
+    o.updateMatrix()
+    o.matrixAutoUpdate = false
+  }
+for (let o of [...buses, ...tokens, actor, bike, drops]) o.matrixAutoUpdate = true
+if (noGpu) auto.px = 5e5
 show('loading', false)
 show('play', true)
 show('edit', true)
@@ -1116,6 +1186,7 @@ show('startTravel', true)
 show('startBoard', true)
 let last = performance.now()
 function frame(now) {
+  if (state === 'play' || state === 'menu') pace(now - last)
   let dt = Math.min((now - last) / 1000, 0.085)
   last = now
   if (['menu', 'custom', 'play'].includes(state)) clock += dt

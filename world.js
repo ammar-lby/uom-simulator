@@ -26,6 +26,33 @@ export function texture(c) {
   t.anisotropy = 4
   return t
 }
+// Shadows: four taps with bilinear weights, instead of three's 17 or 25.
+{
+  let c = T.ShaderChunk.shadowmap_pars_fragment,
+    i = c.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'),
+    j = c.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )')
+  T.ShaderChunk.shadowmap_pars_fragment =
+    c.slice(0, i) +
+    `#if defined( SHADOWMAP_TYPE_PCF )
+  vec2 q=shadowCoord.xy*shadowMapSize-.5, f=fract(q), t=1./shadowMapSize; q=(floor(q)+.5)*t;
+  shadow=mix(mix(texture2DCompare(shadowMap,q,shadowCoord.z),texture2DCompare(shadowMap,q+vec2(t.x,0.),shadowCoord.z),f.x),
+    mix(texture2DCompare(shadowMap,q+vec2(0.,t.y),shadowCoord.z),texture2DCompare(shadowMap,q+t,shadowCoord.z),f.x),f.y);
+` +
+    c.slice(j)
+}
+// Things that switch off with distance: { o: object, x, z, r: radius, far }
+export const cullables = []
+export const reach = { far: 430, detail: 95 }
+export function cullable(o, far) {
+  let g = o.geometry
+  g.computeBoundingSphere()
+  let { center, radius } = g.boundingSphere
+  cullables.push({ o, x: center.x, z: center.z, r: radius, far })
+  return o
+}
+export function cull(x, z) {
+  for (let c of cullables) c.o.visible = Math.hypot(c.x - x, c.z - z) - c.r < reach[c.far]
+}
 export const mat = new T.MeshLambertMaterial({
   vertexColors: true,
   side: T.DoubleSide,
@@ -36,7 +63,7 @@ export function mesh(g, m = mat, parent = scene) {
   parent.add(o)
   return o
 }
-const cube = new T.BoxGeometry(),
+export const cube = new T.BoxGeometry(),
   ball = new T.DodecahedronGeometry(1),
   tmp = new T.Object3D(),
   v = new T.Vector3(),
@@ -105,6 +132,19 @@ export class Batch {
     return mesh(g, material, parent)
   }
 }
+// Fixed signs share one texture and one draw call. Signs on moving things keep their own.
+const queue = []
+function paint(c, { str, W, bg, fg, font }) {
+  if (bg) {
+    c.fillStyle = bg
+    c.fillRect(0, 0, W, 128)
+  }
+  c.font = font
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.fillStyle = fg
+  c.fillText(str, W / 2, 69, W * 0.92)
+}
 export function sign(
   str,
   x,
@@ -118,25 +158,72 @@ export function sign(
   group = scene,
   font = 'bold 66px Arial',
 ) {
-  let c = canvas(Math.min(2048, Math.ceil((w / h) * 128)), 128)
-  if (bg) {
-    c.fillStyle = bg
-    c.fillRect(0, 0, c.canvas.width, 128)
-  }
-  c.font = font
-  c.textAlign = 'center'
-  c.textBaseline = 'middle'
-  c.fillStyle = fg
-  c.fillText(str, c.canvas.width / 2, 69, c.canvas.width * 0.92)
-  let o = mesh(
-    new T.PlaneGeometry(w, h),
-    new T.MeshBasicMaterial({ map: texture(c), transparent: !bg, alphaTest: bg ? 0 : 0.3 }),
-    group,
-  )
+  let W = Math.min(2048, Math.ceil((w / h) * 128)),
+    s = { str, x, y, z, w, h, W, bg, fg, ang, font }
+  if (group === scene) return queue.push(s)
+  let c = canvas(W, 128)
+  paint(c, s)
+  let o = mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: texture(c) }), group)
   o.castShadow = false
   o.position.set(x, y, z)
   o.rotation.y = ang
   return o
+}
+export function finishSigns() {
+  const k = 0.72,
+    row = 100,
+    size = 4096,
+    cells = new Map()
+  let cx = 0,
+    cy = 0
+  for (let s of queue) {
+    let key = [s.str, s.W, s.bg, s.fg, s.font].join('|')
+    if (cells.has(key)) {
+      s.cell = cells.get(key)
+      continue
+    }
+    let cw = Math.ceil(s.W * k) + 8
+    if (cx + cw > size) {
+      cx = 0
+      cy += row
+    }
+    cells.set(key, (s.cell = { x: cx + 4, y: cy + 4, w: cw - 8, h: 128 * k, s }))
+    cx += cw
+  }
+  let H = 2 ** Math.ceil(Math.log2(cy + row)),
+    c = canvas(size, H)
+  for (let { x, y, s } of cells.values()) {
+    c.save()
+    c.translate(x, y)
+    c.scale(k, k)
+    c.beginPath()
+    c.rect(0, 0, s.W, 128)
+    c.clip()
+    paint(c, s)
+    c.restore()
+  }
+  let p = [],
+    uv = [],
+    ix = []
+  for (let { x, y, z, w, h, ang, cell } of queue) {
+    let n = p.length / 3,
+      a = Math.cos(ang) * w * 0.5,
+      b = -Math.sin(ang) * w * 0.5,
+      u0 = (cell.x + 1) / size,
+      u1 = (cell.x + cell.w - 1) / size,
+      v0 = 1 - (cell.y + cell.h - 1) / H,
+      v1 = 1 - (cell.y + 1) / H
+    p.push(x - a, y - h / 2, z - b, x + a, y - h / 2, z + b, x + a, y + h / 2, z + b, x - a, y + h / 2, z - b)
+    uv.push(u0, v0, u1, v0, u1, v1, u0, v1)
+    ix.push(n, n + 1, n + 2, n, n + 2, n + 3)
+  }
+  let g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setIndex(ix)
+  let o = mesh(g, new T.MeshBasicMaterial({ map: texture(c), alphaTest: 0.35 }))
+  o.castShadow = o.receiveShadow = false
+  queue.length = 0
 }
 export function block(r, h = 25) {
   let xx = r[0].map((p) => p[0]),
@@ -162,11 +249,27 @@ export function rect(x, z, w, d, h) {
     h,
   )
 }
+// Round posts, such as tree trunks, that you slide past instead of stopping dead.
+export function post(x, z, c = 0.22, h = 2.4) {
+  grid.add({ c, x, z, h }, x - 1, z - 1, x + 1, z + 1)
+}
 export function solid(x, z, y = 0) {
-  return grid.at(x, z).some((o) => y < o.h && inside(o.r, x, z))
+  return grid.at(x, z).some((o) => y < o.h && (o.c ? Math.hypot(o.x - x, o.z - z) < o.c : inside(o.r, x, z)))
 }
 export function collide(p) {
   for (let o of grid.at(p.x, p.z)) {
+    if (o.c) {
+      let dx = p.x - o.x,
+        dz = p.z - o.z,
+        d = Math.hypot(dx, dz) || 0.001,
+        m = o.c + 0.36
+      if (d < m) {
+        // A tiny sideways nudge gets a head-on walker round the trunk
+        p.x = o.x + (dx / d) * m - (dz / d) * 0.05
+        p.z = o.z + (dz / d) * m + (dx / d) * 0.05
+      }
+      continue
+    }
     let best = 1e5,
       q
     for (let r of o.r)
@@ -268,9 +371,11 @@ export function ground() {
   }
   let floor = mesh(new T.PlaneGeometry(size, size).rotateX(-pi / 2), m)
   floor.castShadow = false
+  floor.renderOrder = 1
   let beyond = mesh(new T.PlaneGeometry(3200, 3200).rotateX(-pi / 2), new T.MeshLambertMaterial({ color: '#c9beb0' }))
   beyond.castShadow = false
   beyond.position.y = -0.12
+  beyond.renderOrder = 1
   return c.canvas
 }
 // Real centreline of Oxford Road from the map, so everything beside it lines up.
@@ -336,30 +441,43 @@ function facade(mode) {
   f(x, y + h * 0.3, w, 5, '#d4d3d4')
   f(x - 8, y + h + 3, w + 16, 7, '#fffaf4')
   f(0, 0, 256, 8, mode == 2 ? '#334563' : '#c7bebb')
-  let t = texture(c)
-  let m = new T.MeshLambertMaterial({
-    map: t,
-    side: T.DoubleSide,
-    vertexColors: true,
-  })
+  return c.getImageData(0, 0, 256, 256).data
+}
+// The three wall patterns live in one texture array, so a whole block of buildings is one draw call.
+function wallMaterial() {
+  let px = new Uint8Array(256 * 256 * 4 * 3)
+  for (let i of [0, 1, 2]) px.set(facade(i), i * 256 * 256 * 4)
+  let t = new T.DataArrayTexture(px, 256, 256, 3)
+  t.format = T.RGBAFormat
+  t.colorSpace = T.SRGBColorSpace
+  t.wrapS = t.wrapT = T.RepeatWrapping
+  t.magFilter = T.LinearFilter
+  t.minFilter = T.LinearMipmapLinearFilter
+  t.generateMipmaps = true
+  t.anisotropy = 4
+  t.needsUpdate = true
+  let m = new T.MeshLambertMaterial({ map: texture(canvas(1)), side: T.DoubleSide, vertexColors: true })
   m.onBeforeCompile = (s) => {
     s.uniforms.night = env.night
+    s.uniforms.walls = { value: t }
+    s.vertexShader = 'attribute float layer;varying float vLayer;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLayer=layer;')
     s.fragmentShader =
-      'uniform float night;\n' +
+      'uniform float night;uniform highp sampler2DArray walls;varying float vLayer;\n' +
       s.fragmentShader
+        .replace('#include <map_fragment>', 'diffuseColor*=texture(walls,vec3(vMapUv.x,1.-vMapUv.y,floor(vLayer+.5)));')
         .replace(
           '#include <color_fragment>',
           'float pane=1.-smoothstep(.24,.4,diffuseColor.r);\ndiffuseColor.rgb *= mix(vec3(1.),vColor,smoothstep(.34,.56,diffuseColor.r));',
         )
         .replace(
           '#include <opaque_fragment>',
-          'vec3 q=fract(floor(vMapUv).xyx*vec3(.1031,.1130,.1377)+vColor.r);q+=dot(q,q.yzx+33.33);outgoingLight+=vec3(1.,.62,.27)*night*pane*step(.5,fract((q.x+q.y)*q.z))*.75;\n#include <opaque_fragment>',
+          'if(night>.01){vec3 q=fract(floor(vMapUv).xyx*vec3(.1031,.1130,.1377)+vColor.r);q+=dot(q,q.yzx+33.33);outgoingLight+=vec3(1.,.62,.27)*night*pane*step(.5,fract((q.x+q.y)*q.z))*.75;}\n#include <opaque_fragment>',
         )
   }
   return m
 }
 export function buildings(replaced = []) {
-  const mats = [0, 1, 2].map(facade),
+  const wall = wallMaterial(),
     chunks = {},
     heights = {
       79819295: 27,
@@ -404,9 +522,9 @@ export function buildings(replaced = []) {
           ? ['#c97558', '#b56854', '#db9176', '#cd8063'][~~(rand() * 4)]
           : ['#e8d7c3', '#d9d8ce', '#dcc2ac'][~~(rand() * 3)],
     )
-    let key = Math.floor(ring[0][0] / 130) + '_' + Math.floor(ring[0][1] / 130)
-    let chunk = (chunks[key] ??= { roof: new Batch(), walls: {} })
-    let o = (chunk.walls[mode] ??= { p: [], uv: [], c: [] })
+    let key = Math.floor(ring[0][0] / 170) + '_' + Math.floor(ring[0][1] / 170)
+    let chunk = (chunks[key] ??= { roof: new Batch(), walls: { p: [], uv: [], c: [], l: [] } })
+    let o = chunk.walls
     for (let a of r)
       for (let j = 0; j < a.length; j++) {
         let [x, z] = a[j],
@@ -417,7 +535,7 @@ export function buildings(replaced = []) {
           v = Math.max(1, Math.round(h / (old ? 5 : 3.8)))
         o.p.push(x, 0, z, X, 0, Z, x, h, z, X, 0, Z, X, h, Z, x, h, z)
         o.uv.push(0, 0, u, 0, 0, v, u, 0, u, v, 0, v)
-        for (let i = 0; i < 6; i++) o.c.push(color.r, color.g, color.b)
+        for (let i = 0; i < 6; i++) o.c.push(color.r, color.g, color.b), o.l.push(mode)
         if (d > 2 && A > 160)
           chunk.roof.box(
             old ? '#ffd9a1' : '#ede1d4',
@@ -446,15 +564,15 @@ export function buildings(replaced = []) {
       -pi / 2,
     )
   }
-  for (let ch of Object.values(chunks)) {
-    ch.roof.finish()
-    for (let [mode, o] of Object.entries(ch.walls)) {
-      let g = new T.BufferGeometry()
-      g.setAttribute('position', new T.Float32BufferAttribute(o.p, 3))
-      g.setAttribute('uv', new T.Float32BufferAttribute(o.uv, 2))
-      g.setAttribute('color', new T.Float32BufferAttribute(o.c, 3))
-      g.computeVertexNormals()
-      mesh(g, mats[mode])
-    }
+  for (let { roof, walls: o } of Object.values(chunks)) {
+    let top = roof.finish()
+    if (top) cullable(top, 'far')
+    let g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(o.p, 3))
+    g.setAttribute('uv', new T.Float32BufferAttribute(o.uv, 2))
+    g.setAttribute('color', new T.Float32BufferAttribute(o.c, 3))
+    g.setAttribute('layer', new T.Float32BufferAttribute(o.l, 1))
+    g.computeVertexNormals()
+    cullable(mesh(g, wall), 'far')
   }
 }

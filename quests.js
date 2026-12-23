@@ -6,7 +6,8 @@ export const guide = [
   ['Whitworth Hall', -14, 13.5, 'The ceremonial hall on Oxford Road, designed by Paul Waterhouse and finished in 1902. Generations of Manchester students have graduated here.'],
   ['John Owens Building', 2, -47, 'Alfred Waterhouse’s Gothic building of 1873, named after the merchant whose bequest founded Owens College in 1851.'],
   ['Manchester Museum', 91, 8, 'Opened to the public in 1890 in a building by Alfred Waterhouse. It is free to visit and home to Stan the T. rex.'],
-  ['Alliance Manchester Business School', 268, 18.5, 'Founded in 1965 as one of the UK’s first two business schools. It took the Alliance name in 2015 after a gift from Lord Alliance.'],
+  ['Alliance Manchester Business School', 288, -157, 'Founded in 1965 as one of the UK’s first two business schools. It took the Alliance name in 2015 after a gift from Lord Alliance.'],
+  ['University Green', 246, 6, 'The shops and cafés under the Business School. Blackwell’s, Caffè Nero, Navarro Lounge and Bold Street Coffee face the green, with Pret and Co-op on Oxford Road.'],
   ['Kilburn Building', 172, 34, 'Home of Computer Science, named after Tom Kilburn. In June 1948 the Manchester Baby ran the world’s first stored program.'],
   ['Alan Turing Building', 169, 204.5, 'Home of Mathematics. Alan Turing worked in Manchester from 1948 and wrote “Computing Machinery and Intelligence” here.'],
   ['University Place', 96, 30, 'Locals call the shingled drum “the tin can”. Its main lecture theatre is one of the largest on campus.'],
@@ -28,13 +29,13 @@ export const guide = [
 ]
 const M = [
   {
-    id: 'lecture', name: 'Late for the 9am', icon: '⏰', start: [0, 29, 0], limit: 75, gold: 45, silver: 58,
+    id: 'lecture', name: 'Late for the 9am', icon: '⏰', start: [0, 29, 0], limit: 105, gold: 64, silver: 80,
     brief: 'Your notes are at the Learning Commons and the lecture is at the Business School. Move.',
-    steps: [{ at: [-88, 19], say: 'Grab your notes at the Learning Commons' }, { at: [277, 18.5], say: 'Get to Alliance Manchester Business School' }],
+    steps: [{ at: [-88, 19], say: 'Grab your notes at the Learning Commons' }, { at: [297, -156], say: 'Get to the Business School’s main entrance, behind the shops' }],
   },
   {
-    id: 'coffee', name: 'Flat white run', icon: '☕', start: [-161, 24, 0], limit: 130, gold: 82, silver: 105, coffee: true,
-    brief: 'Carry a coffee from the Students’ Union to the Alan Turing Building. Sprinting and jumping spill it.',
+    id: 'coffee', name: 'Flat white run', icon: '☕', start: [250, -64, 2.6], limit: 130, gold: 82, silver: 105, coffee: true,
+    brief: 'Carry a coffee from Caffè Nero at University Green to the Alan Turing Building. Sprinting and jumping spill it.',
     steps: [{ at: [179, 205], say: 'Deliver the coffee to the Alan Turing Building' }],
   },
   {
@@ -100,6 +101,7 @@ export function quests(api) {
   }
   let run = null,
     near = null,
+    hud = 0,
     flash = 0
 
   // Beacon over the current objective
@@ -120,7 +122,7 @@ export function quests(api) {
     b.box('#1e2024', x, 1.15, z, 0.86, 2.3, 0.16, 0, a)
     b.box('#6b2c91', x, 2.08, z, 0.88, 0.26, 0.18, 0, a)
     for (let i = 0; i < 5; i++) b.box('#c9c6cf', x - 0.06, 1.2 - i * 0.12, z, 0.56, 0.035, 0.175, 0, a)
-    for (let s of [0, pi]) sign(name, x + 0.1 * Math.sin(a + s), 1.62, z + 0.1 * Math.cos(a + s), 0.78, 0.17, '#1e2024', '#ffffff', a + s, scene, 'bold 40px Arial').renderOrder = 1
+    for (let s of [0, pi]) sign(name, x + 0.1 * Math.sin(a + s), 1.62, z + 0.1 * Math.cos(a + s), 0.78, 0.17, '#1e2024', '#ffffff', a + s, scene, 'bold 40px Arial')
   }
   b.finish()
 
@@ -388,6 +390,8 @@ export function quests(api) {
       beacon.position.set(target[0], 0, target[1])
       glow.opacity = 0.24 + 0.1 * Math.sin(clock * 4)
       let dist = Math.hypot(target[0] - x, target[1] - z)
+      if (clock < hud && clock > hud - 0.2) return
+      hud = clock + 0.08
       $('questName').textContent = m.icon + ' ' + m.name
       $('questText').textContent = run.waiting && dist < 6 ? 'Wait for the group to catch up' : s.say + (s.any ? ' · ' + (s.any.length - run.left.length) + '/' + s.any.length : '')
       $('questTime').textContent = m.limit ? time(Math.max(0, m.limit - run.t)) : ''

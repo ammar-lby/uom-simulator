@@ -11,11 +11,13 @@ import {
   solid,
   sign,
   rect,
+  post,
   data,
   roadZ,
   onRoad,
   mat,
   env,
+  cullable,
 } from './world'
 export const sunlight = new T.DirectionalLight(0xffe1b4, 2.24),
   skyLight = new T.HemisphereLight(0xf6f9ff, 0xeadfce, 1.58)
@@ -35,7 +37,7 @@ export function sky() {
   sh.mapSize.set(2048, 2048)
   sh.normalBias = 0.07
   sh.bias = -0.00021
-  sh.radius = 2
+  sh.radius = 1
   let dome = new T.Mesh(
     new T.SphereGeometry(560, 48, 28),
     new T.ShaderMaterial({
@@ -50,11 +52,12 @@ export function sky() {
  }`,
     }),
   )
+  dome.renderOrder = 2 // after everything solid, so hidden sky costs nothing
   scene.add(dome)
-  scene.fog = new T.FogExp2('#d6ecff', 0.0036)
+  scene.fog = new T.FogExp2('#d6ecff', 0.0042)
   let cloud = new T.Group()
   scene.add(cloud)
-  for (let i = 0; i < 29; i++) {
+  for (let i = 0; i < 17; i++) {
     let c = canvas(512, 192),
       a = i * 2.4
     c.fillStyle = '#fff'
@@ -83,6 +86,23 @@ export function sky() {
   }
   return { dome, cloud }
 }
+const ico = new T.IcosahedronGeometry(1, 0)
+// Full trees close by, light ones further out. Call when the viewer has moved a few metres.
+let forests = []
+export function sortTrees(x, z, near = 42, far = 400) {
+  for (let f of forests) {
+    let a = 0,
+      b = 0
+    for (let t of f.list) {
+      let d = Math.hypot(t.x - x, t.z - z)
+      if (d < near) f.near.setMatrixAt(a++, t.m)
+      else if (d < far) f.far.setMatrixAt(b++, t.m)
+    }
+    f.near.count = a
+    f.far.count = b
+    f.near.instanceMatrix.needsUpdate = f.far.instanceMatrix.needsUpdate = true
+  }
+}
 export function scenery() {
   let trees = [],
     b = new Batch()
@@ -98,7 +118,15 @@ export function scenery() {
       '#bccc54',
       '#eb9558',
     ][~~(rand() * 8)]
-    let parts = new Batch()
+    let parts = new Batch(),
+      far = new Batch()
+    far.cyl('#794838', 0, 0.29, 0, 0.029, 0.58, 0.016, 5)
+    for (let i = 0; i < 8; i++) {
+      let a = i * 2.4,
+        s = i < 5 ? 0.17 : 0.09,
+        y = i < 5 ? 0.62 + 0.03 * i : 0.85
+      far.add(ico, new T.Color(color).multiplyScalar(0.44 + y * 0.72), Math.sin(a) * s, y, Math.cos(a) * s, 0.2, 0.17, 0.2, i, a)
+    }
     parts.cyl('#794838', 0, 0.29, 0, 0.029, 0.58, 0.016, 7)
     for (let j of [-1, 1])
       parts.box(
@@ -132,7 +160,7 @@ export function scenery() {
         0,
       )
     }
-    trees.push([parts, x, z, h])
+    trees.push([parts, far])
   }
   // Reuse leafy crowns across the campus
   let list = data.trees.concat([
@@ -175,24 +203,28 @@ export function scenery() {
       !onRoad(x, z, 0.9) &&
       !(x > -33 && x < 15 && z > 23 && z < 41),
   )
-  trees.forEach(([parts], k) => {
-    let group = new T.Group(),
-      g = parts.finish(group).geometry,
-      L = entries.filter((v, i) => i % trees.length == k),
-      o = new T.InstancedMesh(g, mat, L.length)
-    L.forEach(([x, z], i) => {
-      let h = 6 + rand() * 5.4
-      if (z == 41) h = 13
-      if (Math.abs(x) < 50 && z < 0) h *= 0.78
-      let m = new T.Matrix4().makeRotationY(rand() * 6)
-      m.scale(new T.Vector3(h, h, h))
-      m.setPosition(x, 0, z)
-      o.setMatrixAt(i, m)
-    })
-    scene.add(o)
-    o.castShadow = o.receiveShadow = true
+  trees.forEach(([parts, far], k) => {
+    let list = entries
+      .filter((v, i) => i % trees.length == k)
+      .map(([x, z]) => {
+        let h = 6 + rand() * 5.4
+        if (z == 41) h = 13
+        if (Math.abs(x) < 50 && z < 0) h *= 0.78
+        let m = new T.Matrix4().makeRotationY(rand() * 6)
+        m.scale(new T.Vector3(h, h, h))
+        m.setPosition(x, 0, z)
+        return { x, z, m }
+      })
+    let make = (b) => {
+      let o = new T.InstancedMesh(b.finish(new T.Group()).geometry, mat, list.length)
+      o.frustumCulled = false
+      o.castShadow = o.receiveShadow = true
+      scene.add(o)
+      return o
+    }
+    forests.push({ list, near: make(parts), far: make(far) })
   })
-  for (let [x, z] of entries) rect(x, z, 0.38, 0.38, 2.4)
+  for (let [x, z] of entries) post(x, z)
   let charcoal = '#32405b'
   function lamp(x, z, flag) {
     b.cyl(charcoal, x, 3.45, z, 0.096, 6.9, 0.064)
@@ -576,4 +608,71 @@ export function rain() {
   o.visible = false
   scene.add(o)
   return o
+}
+
+// Everyone strolling about, in a single draw call. Limbs swing in the vertex shader.
+export function crowd(n) {
+  let all = { p: [], n: [], c: [], l: [], i: [] },
+    feet = new T.InstancedMesh(
+      new T.CircleGeometry(0.4, 12).rotateX(-pi / 2),
+      new T.MeshBasicMaterial({ color: 0x36223c, transparent: true, opacity: 0.26 }),
+      n,
+    )
+  for (let k = 0; k < n; k++) {
+    let o = person([k % 6, k % 5, (k * 3) % 5, k % 3], false)
+    scene.remove(o)
+    let torso = o.children[0]
+    torso.traverse((q) => {
+      if (!q.isMesh) return
+      let limb = q.parent === torso ? 0 : 1,
+        at = limb ? q.parent.position : { x: 0, y: 0, z: 0 },
+        leg = limb && at.y < 1,
+        // swing amount, signed as in person().pose
+        f = !limb ? 0 : (at.x < 0 ? 1 : -1) * (leg ? -0.76 : 0.82),
+        g = q.geometry.attributes,
+        base = all.p.length / 3
+      for (let i = 0; i < g.position.count; i++) {
+        all.p.push(g.position.getX(i) + at.x, g.position.getY(i), g.position.getZ(i))
+        all.n.push(g.normal.getX(i), g.normal.getY(i), g.normal.getZ(i))
+        all.c.push(g.color.getX(i), g.color.getY(i), g.color.getZ(i))
+        all.l.push(k, f, at.y)
+      }
+      for (let i of q.geometry.index.array) all.i.push(base + i)
+    })
+  }
+  let g = new T.BufferGeometry()
+  for (let [name, a, s] of [['position', all.p, 3], ['normal', all.n, 3], ['color', all.c, 3], ['limb', all.l, 3]])
+    g.setAttribute(name, new T.Float32BufferAttribute(a, s))
+  g.setIndex(all.i)
+  let at = Array.from({ length: n }, () => new T.Vector4()),
+    size = new Float32Array(n),
+    m = new T.MeshLambertMaterial({ vertexColors: true })
+  m.onBeforeCompile = (s) => {
+    s.uniforms.at = { value: at }
+    s.uniforms.size = { value: size }
+    s.vertexShader =
+      `attribute vec3 limb;uniform vec4 at[${n}];uniform float size[${n}];
+mat3 turn(float a){float c=cos(a),s=sin(a);return mat3(c,0.,-s,0.,1.,0.,s,0.,c);}
+mat3 tip(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);}
+` +
+      s.vertexShader
+        .replace('#include <beginnormal_vertex>', 'int w=int(limb.x+.5);float sw=sin(at[w].w)*.56*limb.y;vec3 objectNormal=turn(at[w].z)*tip(sw)*normal;')
+        .replace(
+          '#include <begin_vertex>',
+          'vec3 transformed=tip(sw)*position;transformed.y+=limb.z;transformed=tip(.067)*transformed;transformed.y+=.023*abs(sin(at[w].w));transformed.z-=.05;transformed=turn(at[w].z)*transformed*size[w]+vec3(at[w].x,0.,at[w].y);',
+        )
+  }
+  let body = mesh(g, m)
+  body.castShadow = false
+  body.frustumCulled = feet.frustumCulled = false
+  scene.add(feet)
+  let mx = new T.Matrix4()
+  return {
+    set(i, x, z, turn, phase, scale) {
+      at[i].set(x, z, turn, phase)
+      size[i] = scale
+      feet.setMatrixAt(i, mx.makeScale(scale, 1, scale).setPosition(x, 0.024, z))
+      feet.instanceMatrix.needsUpdate = true
+    },
+  }
 }

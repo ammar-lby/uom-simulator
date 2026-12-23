@@ -6,7 +6,7 @@ Built with the campus-simulator, campus-landmarks and campus-toolkit skills.
 
 - **Campus:** University of Manchester, Oxford Road.
 - **The request, verbatim:** "make an actual very realistic architecture of uom even business school alliance building" and "Add more gameplay".
-- **Reading of it:** real massing, materials and openings, drawn as clean shapes. Sharp rendering is the default, and the pixel modes stay in the pause menu.
+- **Reading of it:** real massing, materials and openings, drawn as clean shapes. Auto detail is the default, and the pixel modes stay in the pause menu.
 - **Signature mechanic:** the worker bee trail, plus a student's path from Fresher to Graduate.
 - **Devices:** laptop first, phones supported. **Host:** one offline HTML file.
 
@@ -18,7 +18,7 @@ Photos were viewed in a browser for reference only. None are in this repository.
 
 | Building | OSM id | What the photos settled | Inferred, not seen |
 | --- | --- | --- | --- |
-| Alliance Manchester Business School | 369586586 | Glass box, coloured fins, brick-banded cantilever, Booth Street slabs, round glazed stairs, entrance sign | Courtyard side, exact heights, where the doors sit along the front |
+| Alliance Manchester Business School | 369586586 | Glass box, coloured fins, brick-banded cantilever, Booth Street slabs, round glazed stairs, entrance sign | Exact heights, and where the doors sit along the plaza side |
 | Kilburn | 75361245 | Close brick piers, slot windows, grey sign box | Entrance position |
 | Students' Union | 31303112 | Stone centre bay, cornice, window grid, terrace | Rear |
 | Alan Gilbert Learning Commons | 216684105 | Zinc bands, coloured panels, clear corner | Rear tower position |
@@ -46,10 +46,22 @@ The All Saints library site is shown with hoardings and a crane, because the map
 
 ## Map accuracy
 
+Sixteen landmarks were compared with their Google Maps pins in December 2026. Every pin fell inside, or within 5 m of, the building outline used here.
+
+The Business School's main entrance faces the hotel plaza. Its Oxford Road and park sides are the University Green shops. An earlier version wrongly put the entrance on Oxford Road. Shop order follows public listings and one street photo of Blackwell's and Caffè Nero. Unit widths are approximate.
+
 Buildings, roads, paths, parks and named trees come from OpenStreetMap at 1:1. Trees, lamps, buses and people along Oxford Road follow its mapped centreline. Unnamed buildings have real outlines but estimated heights and generic windows. The ground is level.
 
 Heights are estimated from storeys in the photos. The map data has no measured heights for these buildings.
 
+## Speed
+
+- Trees switch between a full and a light model by distance.
+- Glazing bars and other thin parts draw only within about 95 m, and buildings within about 430 m.
+- All fixed signs share one texture and one draw call. So does the strolling crowd. Ordinary walls share one material.
+- Shadows take 4 samples and redraw only after 38 m of movement.
+- Auto detail changes the render size from measured frame times, then shortens the view if that is not enough.
+
 ## Budgets
 
-Measured in the automated run: 115 to 213 draw calls and about 550,000 to 660,000 triangles at the four checked views, WebGL error 0. Each landmark uses at most three merged meshes, plus its signs. Frame time has not been measured on a real graphics card.
+Measured in the automated run: 58 to 85 draw calls and about 190,000 to 290,000 triangles at the four checked views, WebGL error 0. Each landmark uses at most three merged meshes, plus its signs. Frame time has not been measured on a real graphics card.

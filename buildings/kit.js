@@ -1,6 +1,6 @@
 // Shared parts for hand-built landmarks: real footprints in, merged meshes out.
 // A Kit holds one batch per material, so each landmark costs at most three draw calls.
-import { T, Batch, data, mat, env, pi, sign, scene, block } from '../world'
+import { T, Batch, data, mat, env, pi, sign, scene, block, cube, cullable } from '../world'
 
 export const footprint = (id) => data.b.find((b) => b.id === id)
 const common = {
@@ -64,16 +64,34 @@ glassMat.onBeforeCompile = (s) => {
     )
 }
 
+// Thin pieces (glazing bars, mullions, sills) go in a second mesh that is only drawn close up.
+class Split extends Batch {
+  constructor() {
+    super()
+    this.thin = new Batch()
+  }
+  add(g, c, x, y, z, w = 1, h = 1, d = 1, ...rest) {
+    let small = g === cube && [w, h, d].sort((a, b) => a - b)[1] < 0.42
+    if (small) this.thin.add(g, c, x, y, z, w, h, d, ...rest)
+    else super.add(g, c, x, y, z, w, h, d, ...rest)
+  }
+}
 export class Kit {
   constructor() {
-    this.flat = new Batch()
+    this.flat = new Split()
     this.brick = new Batch()
     this.glass = new Batch()
   }
   finish() {
-    this.flat.finish()
-    this.brick.finish(scene, brickMat)
-    this.glass.finish(scene, glassMat)
+    for (let [b, m] of [[this.flat, mat], [this.brick, brickMat], [this.glass, glassMat]]) {
+      let o = b.finish(scene, m)
+      if (o) cullable(o, 'far')
+    }
+    let thin = this.flat.thin.finish()
+    if (thin) {
+      cullable(thin, 'detail')
+      thin.castShadow = false
+    }
   }
   // Straight-sided volume from a map ring. Returns its outward faces.
   prism(layer, color, ring, y0, y1, roof = '#6f7074') {

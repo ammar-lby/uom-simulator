@@ -3,7 +3,7 @@ const open = require('./browser.cjs'), fs = require('fs')
 const extra = `
 state='snap';show('menu',false);show('footer',false);show('shade',false);show('top',false)
 window.snap=(x,y,z,a,b,c,fov=60,t=0)=>{ if(t!==time) setLight(t)
- actor.visible=false;shadow((x+a)/2,(z+c)/2);renderer.shadowMap.needsUpdate=true
+ lastCull.x=1e9;survey(x,z);actor.visible=false;shadow((x+a)/2,(z+c)/2);renderer.shadowMap.needsUpdate=true
  renderer.setSize(1200,760,false);camera.aspect=1200/760;camera.fov=fov;camera.near=.3;camera.position.set(x,y,z);camera.lookAt(a,b,c);camera.updateProjectionMatrix()
  cloud.position.copy(camera.position);dome.position.copy(camera.position);renderer.render(scene,camera)
  return [view.toDataURL('image/jpeg',.88),renderer.info.render.calls,renderer.info.render.triangles,renderer.getContext().getError()]}

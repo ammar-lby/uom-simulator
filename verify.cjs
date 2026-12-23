@@ -31,7 +31,7 @@ window.playMission=(id,sprint)=>{ const m=missions.find(m=>m.id==id);quest.start
   if(quest.run&&s.look&&!why){yaw=Math.atan2(pos.x-s.look[0],pos.z-s.look[2]);pitch=-.12;dist=zoom;for(let k=0;k<20;k++)update(1/60);display();quest.act();if(quest.run&&quest.run.i==i)why='Photo rejected: '+$('toast').textContent}}
  const out=[id,why||$('resultTitle').textContent,quest.save.best[id]?.toFixed(1),'gold '+m.gold,'limit '+m.limit,quest.rank()];if(why)quest.stop();ride(false);return out}
 window.checkMoves=()=>{go(0);let a=pos.z;keys.add('KeyW');for(let i=0;i<60;i++)update(1/60);let w=a-pos.z;keys.clear();go(0);ride(true);keys.add('KeyW');keys.add('ShiftLeft');for(let i=0;i<60;i++)update(1/60);let b=29-pos.z;for(let i=0;i<240;i++)update(1/60);keys.clear();display();let r=[w.toFixed(1),b.toFixed(1),solid(pos.x,pos.z)];ride(false);leap();update(.05);return ['walk 1s',r[0],'bike 1s',r[1],'inside wall',r[2],'jump',jump>0]}
-window.perf=()=>{let out=[];for(const i of [0,8,12,5]){go(i);update(1/60);display();out.push(destinations[i][0]+': '+renderer.info.render.calls+' draws, '+renderer.info.render.triangles+' triangles')}out.push('glError '+renderer.getContext().getError());return out}
+window.perf=()=>{let out=[];for(const i of [0,2,12,18,20,21]){go(i);update(1/60);display();out.push(destinations[i][0]+': '+renderer.info.render.calls+' draws, '+renderer.info.render.triangles+' triangles')}out.push('glError '+renderer.getContext().getError());return out}
 window.ready=true`
 ;(async () => {
   let { browser, p, errors } = await open(

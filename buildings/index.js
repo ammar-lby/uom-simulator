@@ -15,6 +15,7 @@ import academy from './academy'
 import museum from './museum'
 import mancunian from './mancunian'
 import { businessSchool, brickPair, dalton, grosvenor, righton, rncm, aquatics, site } from './met'
+import shops, { terraceIds } from './shops'
 import skyline from './skyline'
 export const registry = [
   { build: museum, ids: [79819877] },
@@ -38,6 +39,7 @@ export const registry = [
   { build: businessSchool, ids: [136506119] },
   { build: brickPair, ids: [1174022089, 1846107] },
   { build: dalton, ids: [1219775403] },
+  { build: shops, ids: terraceIds },
   { build: site, ids: [] },
   { build: mancunian, ids: [] },
   { build: skyline, ids: [] },
