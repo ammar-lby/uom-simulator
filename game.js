@@ -185,7 +185,7 @@ function shadow(x, z) {
   renderer.shadowMap.needsUpdate = true
 }
 // Auto keeps the frame rate up by moving the render size between these pixel counts
-const auto = { px: 1.25e6, max: 2.1e6, min: 3.2e5, slow: 0, fast: 0, hold: 0, n: 0, sum: 0, fps: 60, tier: 0, before: 0, wasted: 0, done: false }
+const auto = { px: 1.25e6, max: 2.1e6, min: 3.2e5, slow: 0, fast: 0, hold: 0, n: 0, sum: 0, fps: 60, tier: 0, before: 0, wasted: 0, done: false, stalled: false, rises: 0 }
 function resize() {
   aspect = innerWidth / innerHeight
   camera.aspect = aspect
@@ -200,17 +200,33 @@ function resize() {
   renderer.setSize(Math.round(w * scale), Math.round(h * scale), false)
   camera.updateProjectionMatrix()
 }
+function setTier(n) {
+  auto.tier = n
+  reach.far = [430, 300, 210][n]
+  reach.detail = [62, 40, 22][n]
+  setRain(wet)
+  lastCull.x = 1e9
+}
 function pace(ms) {
-  if (ms > 250) return
-  auto.sum += ms
-  if (++auto.n < 40) return
+  // Browsers slow down pages in the background, which says nothing about the graphics chip
+  if (document.hidden || !document.hasFocus()) {
+    auto.n = auto.sum = 0
+    return
+  }
+  // One long frame is a tab switch or a hiccup. Several in a row are a slow machine.
+  let stalled = auto.stalled
+  auto.stalled = ms > 250
+  if (auto.stalled && !stalled) return
+  auto.sum += Math.min(ms, 400)
+  if (++auto.n < 40 && auto.sum < 1500) return
   let avg = auto.sum / auto.n
   auto.n = auto.sum = 0
   auto.fps = 1000 / avg
-  if (pixels != 4 || auto.done) return
+  if (pixels != 4) return
   auto.hold--
   if (avg > 19.5) {
     auto.fast = 0
+    if (auto.done) return
     // Fewer pixels only help when the graphics chip is the limit, so check that the last cut worked
     if (auto.before && avg > auto.before * 0.94) auto.wasted++
     auto.before = 0
@@ -221,16 +237,19 @@ function pace(ms) {
       resize()
     } else if (auto.tier < 2) {
       if (auto.wasted > 1) auto.px = Math.max(auto.px, 7e5), resize()
-      auto.tier++
-      reach.far = [430, 300, 210][auto.tier]
-      reach.detail = [62, 40, 22][auto.tier]
-      setRain(wet)
-      lastCull.x = 1e9
+      setTier(auto.tier + 1)
     } else auto.done = true
-  } else if (avg < 17.4 && auto.hold < 0 && auto.px < auto.max && ++auto.fast > 3) {
+  } else if (avg < 17.4 && auto.hold < 0 && ++auto.fast > 3) {
+    // Room to spare: sharpen the picture, then bring the distance back, a limited number of times
     auto.fast = 0
-    auto.px = Math.min(auto.max, auto.px * 1.2)
-    resize()
+    if (auto.px < auto.max) {
+      auto.px = Math.min(auto.max, auto.px * 1.2)
+      resize()
+    } else if (auto.tier && auto.rises++ < 3) {
+      auto.wasted = 0
+      auto.done = false
+      setTier(auto.tier - 1)
+    }
   }
 }
 // Distance switching runs only after the viewer has moved a few metres
@@ -1324,6 +1343,19 @@ for (let o of scene.children)
 for (let o of [...buses, ...tokens, actor, bike, drops]) o.matrixAutoUpdate = true
 if (noGpu) auto.px = 5e5
 await progress(96, 'Switching on the lights')
+// Draw everything once behind the loading screen, so no building has to load as you first walk up to it
+if (!noGpu) {
+  let was = []
+  scene.traverse((o) => {
+    was.push([o, o.visible, o.frustumCulled])
+    o.visible = true
+    o.frustumCulled = false
+  })
+  renderer.shadowMap.needsUpdate = true
+  renderer.render(scene, camera)
+  for (let [o, visible, culled] of was) Object.assign(o, { visible, frustumCulled: culled })
+  renderer.shadowMap.needsUpdate = true
+}
 display()
 await progress(100, 'Ready')
 for (let id of ['menu', 'footer', 'shade', 'top']) show(id, true)

@@ -48,7 +48,8 @@ Press **I** in the game to see the collision shapes.
 | Three kinds of ordinary wall | One texture array, so one material |
 | Brick up close | Drawn by the shader in world space, fading out before it shimmers |
 | Hidden walls behind near ones | Nearest meshes draw first |
-| Slow graphics chips | Auto detail lowers the render size, checks that it helped, then shortens the view |
+| Slow graphics chips | Auto detail lowers the render size, checks that it helped, then shortens the view. It ignores throttled background tabs and recovers when there is room |
+| Stutter on first sight of a building | Every mesh and shader is drawn once behind the loading screen |
 
 ### Measured effect
 
@@ -76,4 +77,4 @@ GitHub Actions runs the build, the unit tests and the bot on every push to `main
 
 - Building heights are estimated from storeys in photos. The map has none for these buildings.
 - The ground is level.
-- Speed has not been measured on a range of real graphics cards.
+- Speed has been measured on one real graphics chip, a laptop's built-in AMD Radeon 760M: about 5 ms a frame at 943 × 983. Other hardware has not been tested.
