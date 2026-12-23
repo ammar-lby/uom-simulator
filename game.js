@@ -35,6 +35,8 @@ import {
   sortTrees,
 } from './life'
 import { quests } from './quests'
+import { follow, busAt, relative, impact, BUS } from './motion'
+import { inspector } from './inspect'
 const $ = (id) => document.getElementById(id),
   view = $('view'),
   show = (id, state) => ($(id).hidden = !state)
@@ -247,7 +249,7 @@ let step = 1 / 60
 const eye = { x: 0, z: 0, y: 0, yaw: 0, pitch: 0, side: 1, fov: 62 }
 function ease(dt) {
   step = dt
-  let k = (rate) => 1 - Math.exp(-dt * rate),
+  let k = (rate) => follow(rate, dt),
     dx = pos.x - eye.x,
     dz = pos.z - eye.z
   if (still || dx * dx + dz * dz > 60) {
@@ -255,9 +257,9 @@ function ease(dt) {
     return
   }
   let turn = Math.atan2(Math.sin(yaw - eye.yaw), Math.cos(yaw - eye.yaw)),
-    follow = k(firstPerson ? 60 : riding ? 13 : 16)
-  eye.x += dx * follow
-  eye.z += dz * follow
+    trail = k(firstPerson ? 60 : riding ? 13 : 16)
+  eye.x += dx * trail
+  eye.z += dz * trail
   eye.y += (jump - eye.y) * k(18)
   eye.yaw += turn * k(34)
   eye.pitch += (pitch - eye.pitch) * k(34)
@@ -411,7 +413,7 @@ function display() {
     )
   }
   for (let [i, bus] of buses.entries()) {
-    let { x, z, dir, slope } = busAt(i),
+    let { x, z, dir, slope } = busAt(i, clock, roadZ),
       dx = camera.position.x - x,
       dz = camera.position.z - z - slope * dx
     bus.position.set(x, 0, z)
@@ -1003,6 +1005,7 @@ addEventListener('keydown', (e) => {
     return
   }
   if (state !== 'play') return
+  if (e.code === 'KeyI') return lab.toggle()
   if (e.code === 'KeyC') {
     toggleView()
     toast(firstPerson ? 'First person' : 'Third person')
@@ -1100,6 +1103,11 @@ $('run').onclick = () => {
   running = !running
   $('run').style.background = running ? '#ffcf45' : 'white'
 }
+const lab = inspector({ renderer, pos, auto, reach })
+$('labBtn').onclick = () => {
+  lab.toggle()
+  resume()
+}
 const quest = quests({
   pos,
   camera,
@@ -1139,13 +1147,6 @@ $('toBoard').onclick = () => mode('board')
 $('act').onclick = () => quest.act()
 $('bike').onclick = () => ride()
 let nextMap = 0
-// Three buses each way, keeping left on the real road line
-function busAt(i) {
-  let dir = i % 2 ? -1 : 1,
-    s = (clock * 8.8 + i * 227 + (i ? 0 : 578)) % 1360,
-    x = dir > 0 ? s - 560 : 800 - s
-  return { x, z: roadZ(x) - 1.99 * dir, dir, slope: (roadZ(x + 4) - roadZ(x - 4)) / 8 }
-}
 // Look both ways. A bus sends you flying, then you pick yourself up on the pavement.
 let knock = null,
   safe = 0,
@@ -1157,19 +1158,16 @@ try {
 function traffic() {
   if (knock || clock < safe) return
   for (let i = 0; i < buses.length; i++) {
-    let b = busAt(i),
-      dx = pos.x - b.x,
-      side = pos.z - b.z - b.slope * dx,
-      ahead = dx * b.dir
-    if (ahead > 5.6 && ahead < 30 && Math.abs(side) < 2.1 && clock > nextHorn) {
+    let b = busAt(i, clock, roadZ),
+      { ahead, side } = relative(b, pos.x, pos.z)
+    if (ahead > BUS.length && ahead < 30 && Math.abs(side) < 2.1 && clock > nextHorn) {
       nextHorn = clock + 5
       for (let d of [0, 0.34]) tone(370, 0.28, d, 0.09), tone(466, 0.28, d, 0.09)
     }
-    if (Math.abs(dx) > 5.65 || Math.abs(side) > 1.62 || jump > 4) continue
-    let front = ahead > 4.2,
-      out = side < 0 ? -1 : 1
-    knock = { t: 0, vx: b.dir * (front ? 12 : 4), vz: out * (front ? 3.4 : 6), out, turn: front ? 9.5 : 5, spin: 0 }
-    vy = front ? 8.2 : 4.4
+    let hit = impact(b, pos.x, pos.z, jump)
+    if (!hit) continue
+    knock = { t: 0, vx: hit.vx, vz: hit.vz, out: hit.out, turn: hit.front ? 9.5 : 5, spin: 0 }
+    vy = hit.vy
     jump = Math.max(jump, 0.05)
     velocity.set(0, 0)
     face = Math.atan2(-b.dir, 0)
@@ -1350,6 +1348,8 @@ function frame(now) {
     renderer.shadowMap.needsUpdate
   )
     display()
+  if (state === 'menu' && lab.on) lab.toggle(false)
+  lab.frame(raw * 1000, now)
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

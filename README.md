@@ -1,6 +1,10 @@
 # Manchester Simulator
 
-Created by Ammar Alnwylaty.
+Created by Ammar Alnwylaty. Built on [Matthew Yu](https://github.com/matthewyuart)'s open-source campus toolkit from [Stanford Simulator](https://stanfordsimulator.com/), which also inspired the idea.
+
+**[Play it in your browser](https://ammar-lby.github.io/uom-simulator/)** · [How it works](ARCHITECTURE.md) · [Design notes](DESIGN.md)
+
+[![Test](https://github.com/ammar-lby/uom-simulator/actions/workflows/test.yml/badge.svg)](https://github.com/ammar-lby/uom-simulator/actions/workflows/test.yml)
 
 Explore the University of Manchester campus and Oxford Road in 3D. The streets and footprints come from OpenStreetMap. More than twenty landmarks are modelled from photos, including the Main Library, the Old Quadrangle, Manchester Museum and Alliance Manchester Business School. Take on eight missions from Fresher to Graduate, ride a bike, read the campus signs, find eight hidden bees and teleport between nineteen locations.
 
@@ -31,6 +35,7 @@ Download [Manchester Simulator.html](dist/Manchester%20Simulator.html) with GitH
 | Read a sign or take a photo | F |
 | Change camera | C switches between first and third person. Scroll to zoom in third person. R recentres. |
 | Teleport | T or M opens the map. Pick any of the 19 markers or press 1–9 for the first nine. |
+| Engineering view | I shows the frame graph, draw calls and collision shapes |
 | Pause and settings | P or Esc |
 
 On a touchscreen, use the left stick, swipe to look, tap Run to toggle sprinting, Bike to hop on or off, and Jump. Use the Teleport button to choose a destination. In the pause menu, change the look sensitivity, camera or detail level. Detail is on Auto, which adjusts the picture size to keep the game smooth. The pause menu shows the frame rate and graphics chip.
@@ -61,15 +66,20 @@ Node.js 22 or newer with npm is recommended. From the extracted source folder ru
 
 ```sh
 npm ci
-node build.cjs
+npm run build    # writes dist/ and docs/
+npm test         # unit tests for geometry, motion and map data
+npm run verify   # a bot plays the whole game in Chrome or Edge
+npm run bench    # frame times at five fixed viewpoints
 ```
 
-The build creates a standalone HTML file in the dist folder. It includes Three.js, the fonts and the processed map. You can also serve the generated HTML as a static page.
+The build creates a standalone HTML file in the dist folder, and a copy in docs for GitHub Pages. GitHub Actions runs the build, unit tests and bot on every push to main. It includes Three.js, the fonts and the processed map. You can also serve the generated HTML as a static page.
 
 - `game.js` contains the simulation, controls, camera, map and trail.
 - `world.js` builds the ground and ordinary buildings and handles collisions.
 - `landmarks.js` models the Whitworth frontage, tower and arch.
 - `buildings/` holds one file per landmark, listed in `buildings/index.js`. `buildings/kit.js` has the shared brick and glass materials and wall tools.
+- `motion.js` holds the easing, bus and impact maths as pure functions, so they can be unit tested.
+- `inspect.js` is the engineering view.
 - `quests.js` holds the missions, field guide and ranks.
 - `life.js` draws the characters, street furniture, trees, bus and sky.
 - `page.html` contains the interface, styles and loading screen. `tools/skyline.py` redraws the loading-screen skyline.
@@ -81,11 +91,18 @@ The build creates a standalone HTML file in the dist folder. It includes Three.j
 - `tools/snap.cjs` saves snapshots from any camera position, for comparing a building with a photo.
 - `DESIGN.md` records the art direction, the photos used and what is still inferred.
 
-## Scope and credits
+## Credits
+
+- **Ammar Alnwylaty:** creator of Manchester Simulator.
+- **[Matthew Yu](https://github.com/matthewyuart):** creator of [Stanford Simulator](https://github.com/matthewyuart/stanford-simulator). This project uses the geometry code from its campus toolkit (`campus-toolkit/`, MIT licence, © Stanford Simulator contributors) and follows its idea of a walkable campus in the browser.
+- **[OpenStreetMap contributors](https://www.openstreetmap.org/copyright):** the map.
+- **[Three.js](https://threejs.org/):** rendering.
+
+## Scope and licences
 
 This is an independent project, not affiliated with the University of Manchester. It is a stylised outdoor model with level terrain. It uses real footprints, path and road geometry. Building heights, façades and the placement of some scenery are artistic approximations. Traffic and pedestrians are decorative. The game does not model interiors or provide real-world navigation.
 
 Map database © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The derived data.json database is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The HTML includes licence notices for the supplied MIT campus toolkit geometry utilities, Three.js and the Barlow and Barlow Condensed typefaces.
 
-The interaction reference was [Stanford Simulator](https://stanfordsimulator.com/). Architecture references include [David Dixon’s view of Whitworth Hall](https://commons.wikimedia.org/wiki/File:Universtity_Of_Manchester_Whitworth_Hall.jpg), the [University’s history of the hall](https://www.manchester.ac.uk/about/history-heritage/history/buildings/whitworth-hall/) and the [University’s campus guide](https://www.manchester.ac.uk/study/student-life/campus/finding-your-way/). The models and illustrations are drawn in code. No reference photographs are included.
+Architecture references include [David Dixon’s view of Whitworth Hall](https://commons.wikimedia.org/wiki/File:Universtity_Of_Manchester_Whitworth_Hall.jpg), the [University’s history of the hall](https://www.manchester.ac.uk/about/history-heritage/history/buildings/whitworth-hall/) and the [University’s campus guide](https://www.manchester.ac.uk/study/student-life/campus/finding-your-way/). The models and illustrations are drawn in code. No reference photographs are included.
 

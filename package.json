@@ -1,4 +1,24 @@
 {
+  "name": "manchester-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Walk, cycle and explore the University of Manchester campus in 3D, in the browser.",
+  "author": "Ammar Alnwylaty",
+  "homepage": "https://ammar-lby.github.io/uom-simulator/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ammar-lby/uom-simulator.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "verify": "node verify.cjs",
+    "bench": "node tools/bench.cjs",
+    "check": "npm run build && npm test && npm run verify"
+  },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",

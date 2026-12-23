@@ -268,6 +268,12 @@ export function post(x, z, c = 0.22, h = 2.4) {
 export function solid(x, z, y = 0) {
   return grid.at(x, z).some((o) => y < o.h && (o.c ? Math.hypot(o.x - x, o.z - z) < o.c : inside(o.r, x, z)))
 }
+// Every collision shape in the grid cells around a point, for the engineering view.
+export function nearby(x, z, r) {
+  let all = new Set()
+  for (let i = -r; i <= r; i += 12) for (let j = -r; j <= r; j += 12) for (let o of grid.at(x + i, z + j)) all.add(o)
+  return [...all]
+}
 export function collide(p) {
   for (let o of grid.at(p.x, p.z)) {
     if (o.c) {

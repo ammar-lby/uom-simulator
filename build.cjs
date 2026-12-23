@@ -46,3 +46,8 @@ html = html
   )
 fs.mkdirSync('dist', { recursive: true })
 fs.writeFileSync('dist/Manchester Simulator.html', html)
+// The same page, served by GitHub Pages from docs/
+fs.mkdirSync('docs', { recursive: true })
+fs.writeFileSync('docs/index.html', html)
+fs.writeFileSync('docs/.nojekyll', '')
+fs.copyFileSync('preview.png', 'docs/preview.png')

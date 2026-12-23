@@ -32,8 +32,8 @@ window.playMission=(id,sprint)=>{ const m=missions.find(m=>m.id==id);quest.start
  const out=[id,why||$('resultTitle').textContent,quest.save.best[id]?.toFixed(1),'gold '+m.gold,'limit '+m.limit,quest.rank()];if(why)quest.stop();ride(false);return out}
 window.checkMoves=()=>{go(0);let a=pos.z;keys.add('KeyW');for(let i=0;i<60;i++)update(1/60);let w=a-pos.z;keys.clear();go(0);ride(true);keys.add('KeyW');keys.add('ShiftLeft');for(let i=0;i<60;i++)update(1/60);let b=29-pos.z;for(let i=0;i<240;i++)update(1/60);keys.clear();display();let r=[w.toFixed(1),b.toFixed(1),solid(pos.x,pos.z)];ride(false);leap();update(.05);return ['walk 1s',r[0],'bike 1s',r[1],'inside wall',r[2],'jump',jump>0]}
 window.checkBus=()=>{ const out=[];quest.stop();go(0);ride(false);for(const i of [0,1])for(const mode of ['front','side','bike']){
- knock=null;safe=0;vy=jump=0;state='play';while(Math.abs(busAt(i).x-60)>30){clock+=1/60}
- const b=busAt(i),n0=hits;ride(mode=='bike');pos.set(b.x+b.dir*(mode=='side'?1:14),0,b.z);let up=0,t=0
+ knock=null;safe=0;vy=jump=0;state='play';while(Math.abs(busAt(i,clock,roadZ).x-60)>30){clock+=1/60}
+ const b=busAt(i,clock,roadZ),n0=hits;ride(mode=='bike');pos.set(b.x+b.dir*(mode=='side'?1:14),0,b.z);let up=0,t=0
  while(hits==n0&&t++<200){clock+=1/60;update(1/60)}
  let hit=hits>n0;t=0;while(knock&&t++<400){clock+=1/60;update(1/60);ease(1/60);if(t%40==0)display();up=Math.max(up,jump)}
  out.push(mode+(hit&&!knock&&up>.4&&!solid(pos.x,pos.z)&&Math.abs(pos.z-roadZ(pos.x))>5?' ok':' BAD')+' '+up.toFixed(1)+'m '+(t/60).toFixed(1)+'s')}ride(false);return out}
