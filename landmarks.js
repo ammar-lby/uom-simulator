@@ -11,6 +11,7 @@ import {
   mesh,
   rand,
 } from './world'
+import { registry } from './buildings/index'
 const tan = '#da9d68',
   sand = '#edb780',
   edge = '#ffda99',
@@ -429,74 +430,5 @@ export function landmarks() {
   for (let i of [-1, 0, 1]) window(10.8 + i * 2.2, 8, -52.95, 1.45, 7)
   sign('JOHN OWENS BUILDING', 10.8, 6.6, -52.69, 6, 0.68)
   b.finish()
-  b = new Batch()
-  // University Place drum
-  let X = 117,
-    Z = 51.3
-  cyl(glass, X, 2.55, Z, 17.95, 5.1, 17.95, 64)
-  cyl('#c1c6c7', X, 12.3, Z, 18.62, 15, 18.62, 64)
-  for (let i = 0; i < 64; i++) {
-    let a = (i * pi) / 32,
-      s = Math.sin(a),
-      c = Math.cos(a)
-    box('#d8cdbc', X + s * 18.16, 2.5, Z + c * 18.16, 0.22, 5, 0.25, 0, a)
-    for (let j = 0; j < 7; j++)
-      box(
-        ['#c7c6c1', '#dadbd4', '#a7b1b6', '#e1dfda'][~~(rand() * 4)],
-        X + s * 18.68,
-        5.99 + j * 2.08,
-        Z + c * 18.68,
-        1.79,
-        2.04,
-        0.2,
-        0,
-        a,
-      )
-  }
-  for (let y of [4.78, 19.95]) cyl('#fdf6ed', X, y, Z, 18.97, 0.34, 18.97, 64)
-  sign('UNIVERSITY PLACE', 117, 6.6, 32.4, 11, 1.4, '#58446b', '#fff', pi)
-  sign('STUDENTS’ UNION', -184, 5, 17.74, 19, 2, '#3d235f', '#ffffff', 0.104)
-  sign('KILBURN BUILDING', 194, 5, 38, 16, 1.7, '#512883', '#fff', pi)
-  sign(
-    'ALAN GILBERT LEARNING COMMONS',
-    -90,
-    4,
-    13.03,
-    22,
-    1.55,
-    '#432369',
-    '#fff',
-    0.085,
-  )
-  sign(
-    'MANCHESTER ACADEMY',
-    -269,
-    5.75,
-    22.85,
-    19,
-    2,
-    '#221d31',
-    '#ffdc4a',
-    0.122,
-  )
-  sign(
-    'ALAN TURING BUILDING',
-    166.5,
-    5.4,
-    209.5,
-    12,
-    1.45,
-    '#4e277d',
-    '#fff',
-    pi,
-  )
-  sign('HOLY NAME', -195.5, 8, 53.35, 6.6, 1, '#8b523b', '#ffefcb', pi)
-  sign('MAIN LIBRARY', -46, 5, -155.66, 16, 1.8)
-  for (let x of [-202, -189]) {
-    box(tan, x, 16, 57, 6, 32, 7)
-    for (let h of [22, 30, 32]) box(edge, x, h, 57, 7, 0.58, 8)
-    for (let k of [-1, 1]) box(shade, x + k, 26, 53.43, 1.15, 5, 0.17)
-  }
-  box(sand, -195.5, 14, 57, 15, 28, 7)
-  b.finish()
+  for (let { build } of registry) build()
 }

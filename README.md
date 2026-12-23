@@ -1,8 +1,10 @@
 # Manchester Simulator
 
-Explore the University of Manchester's Oxford Road campus in a pixelated 3D game. Find eight hidden bees, customise your student and teleport between twelve locations.
+Explore the University of Manchester's Oxford Road campus in 3D. Thirteen landmarks are modelled from real photos on their real footprints, including Alliance Manchester Business School. Take on eight missions from Fresher to Graduate, ride a bike, read the campus signs, find eight hidden bees and teleport between seventeen locations.
 
 ![Manchester Simulator on Oxford Road](preview.png)
+
+![Alliance Manchester Business School in the game](preview-ambs.jpg)
 
 ## Play offline
 
@@ -14,16 +16,33 @@ Download [Manchester Simulator.html](dist/Manchester%20Simulator.html) with GitH
 | Look around | Move the mouse, or drag if mouse capture is unavailable. Q and E turn the camera. |
 | Free the cursor | Tab, then click the scene to look around again |
 | Jump | Space |
+| Ride a bike | B |
+| Missions | J |
+| Read a sign or take a photo | F |
 | Change camera | C switches between first and third person. Scroll to zoom in third person. R recentres. |
-| Teleport | T or M opens the map. Pick any of the 12 markers or press 1–9 for the first nine. |
+| Teleport | T or M opens the map. Pick any of the 17 markers or press 1–9 for the first nine. |
 | Pause and settings | P or Esc |
 
-On a touchscreen, use the left stick, swipe to look, tap Run to toggle sprinting and tap Jump. Use the purple Teleport button to choose a destination. In the pause menu, change the time of day, look sensitivity, camera or pixel size.
+On a touchscreen, use the left stick, swipe to look, tap Run to toggle sprinting, Bike to hop on or off, and Jump. Use the purple Teleport button to choose a destination. In the pause menu, change the time of day, look sensitivity, weather, camera or detail level. Detail runs from Chunky pixels to Sharp, which is the default.
 
 The first bee is under Whitworth Arch. Green pins mark bees you’ve already found. Grey pins are extra destinations. After you find all eight bees, you can restart the trail on the map. The browser stores your character, collected bees and control preferences locally when storage is available. Moving the HTML file or using another browser profile can start a new save.
 
-## Build
+## Missions
 
+| Mission | What you do |
+| --- | --- |
+| Late for the 9am | Grab your notes, then race to the Business School |
+| Flat white run | Carry a coffee across campus without spilling it |
+| Overdue books | Find six books and return them to the Main Library |
+| Open day guide | Lead four visitors who follow your footsteps |
+| Prospectus photographer | Frame and photograph four buildings |
+| Brolly rescue | Hand umbrellas to five soaked students in the rain |
+| Oxford Road time trial | Ride eleven gates the length of the campus |
+| Graduation day | Unlocks last, with cap, gown and confetti |
+
+Each timed mission has gold, silver and bronze times. Sixteen black signs around campus fill the field guide.
+
+## Build
 
 
 Node.js 22 or newer with npm is recommended. From the extracted source folder run the following commands.
@@ -37,12 +56,16 @@ The build creates a standalone HTML file in the dist folder. It includes Three.j
 
 - `game.js` contains the simulation, controls, camera, map and trail.
 - `world.js` builds the ground and ordinary buildings and handles collisions.
-- `landmarks.js` models the historic frontage, tower, drum and other details.
+- `landmarks.js` models the Whitworth frontage, tower and Old Quadrangle.
+- `buildings/` holds one file per landmark, listed in `buildings/index.js`. `buildings/kit.js` has the shared brick and glass materials and wall tools.
+- `quests.js` holds the missions, field guide and ranks.
 - `life.js` draws the characters, street furniture, trees, bus and sky.
 - `page.html` contains the interface, styles and its inline illustrations.
 - `data.json` is the projected map. The origin is the front of Whitworth Arch. Coordinates are metres with +X roughly up Oxford Road towards the city and +Z across the road towards Brunswick Park. The maps are north-up.
 - `bake.cjs` is optional. It rebuilds the map from an OpenStreetMap API 0.6 JSON extract named `map.json` using the box `-2.2415,53.4612,-2.2263,53.4722`. The included data.json is enough to build the game. Changes to the source map may require adjustments to the landmark IDs and locations.
-- `verify.cjs` is an optional Windows test using a local Microsoft Edge installation. Run it after building to check all twelve destinations and the eight bee routes, collisions, jumping and WebGL. It creates a debug copy and a test image in the source directory. Only the generated file in dist is needed to play.
+- `verify.cjs` plays the built game in local Chrome or Edge. A bot finishes every mission and checks every destination, bee and sign. Set `CHROME_PATH` if your browser is somewhere unusual.
+- `tools/snap.cjs` saves snapshots from any camera position, for comparing a building with a photo.
+- `DESIGN.md` records the art direction, the photos used and what is still inferred.
 
 ## Scope and credits
 

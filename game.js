@@ -11,8 +11,10 @@ import {
   solid,
   collide,
   roadZ,
+  env,
 } from './world'
 import { landmarks } from './landmarks'
+import { registry } from './buildings/index'
 import {
   sunlight,
   skyLight,
@@ -23,19 +25,22 @@ import {
   colors,
   skins,
   hair,
+  bicycle,
+  rain,
 } from './life'
+import { quests } from './quests'
 const $ = (id) => document.getElementById(id),
   view = $('view'),
   show = (id, state) => ($(id).hidden = !state)
 const fine = matchMedia('(pointer:fine)')
-let pixels = 1,
+let pixels = 3,
   sensitivity = 1,
   lockMouse = true,
   firstPerson = false,
   zoom = 5.8
 try {
   let prefs = JSON.parse(localStorage.mcrControls || '{}')
-  pixels = prefs.pixels ?? 1
+  pixels = prefs.v == 2 ? prefs.pixels : 3
   sensitivity = prefs.sensitivity ?? 1
   lockMouse = prefs.lockMouse ?? true
   zoom = prefs.zoom ?? 5.8
@@ -43,6 +48,7 @@ try {
 function savePrefs() {
   try {
     localStorage.mcrControls = JSON.stringify({
+      v: 2,
       pixels,
       sensitivity,
       lockMouse,
@@ -52,7 +58,7 @@ function savePrefs() {
 }
 let renderer = new T.WebGLRenderer({
   canvas: view,
-  antialias: false,
+  antialias: true,
   alpha: false,
   powerPreference: 'high-performance',
 })
@@ -65,7 +71,7 @@ let camera = new T.PerspectiveCamera(55, 1, 0.08, 700),
   state = 'menu',
   time = 0
 let { cloud, dome } = sky()
-buildings()
+buildings(registry.flatMap((r) => r.ids))
 landmarks()
 let base = ground(),
   bus = scenery()
@@ -112,7 +118,12 @@ const destinations = stops.concat([
   ['Alan Gilbert Learning Commons', -90, 16, -88, 32, 0.124],
   ['Holy Name Church', -194, 49, -190, 38, Math.PI - 0.02],
   ['Manchester Academy', -268, 27, -267, 43, 0.06],
-  ['Alan Turing Building', 174, 200, 175, 192, Math.PI],
+  ['Alan Turing Building', 179, 214, 180, 190, Math.PI],
+  ['Alliance Manchester Business School', 285, 14, 238, 31, -1.17],
+  ['Samuel Alexander Building', -115, -69, -92, -66, 1.45],
+  ['National Graphene Institute', 303, 148, 338, 132, 0.95 + Math.PI / 2],
+  ['Nancy Rothwell Building', 450, 148, 402, 138, 0.9 + Math.PI],
+  ['Contact', -293, -26, -307, -13, -0.8],
 ])
 let tokens = stops.map(([name, x, z], i) => {
   let o = bee()
@@ -121,6 +132,11 @@ let tokens = stops.map(([name, x, z], i) => {
   o.visible = false
   return o
 })
+let bike = bicycle(),
+  drops = rain(),
+  riding = false,
+  travelled = 0
+bike.visible = false
 let lightAt = new T.Vector3(999, 0, 999)
 function shadow(x, z) {
   if (Math.hypot(x - lightAt.x, z - lightAt.z) < 38) return
@@ -134,12 +150,13 @@ function shadow(x, z) {
 function resize() {
   aspect = innerWidth / innerHeight
   camera.aspect = aspect
-  const target = [216, 344, 640][pixels]
+  const target = [216, 344, 640, 1440][pixels]
   const scale = Math.min(
-    devicePixelRatio,
+    pixels == 3 ? Math.min(devicePixelRatio, fine.matches ? 2 : 1.6) : devicePixelRatio,
     target / Math.min(innerHeight, innerWidth),
-    1280 / Math.max(innerWidth, innerHeight),
+    (pixels == 3 ? 2560 : 1280) / Math.max(innerWidth, innerHeight),
   )
+  view.style.imageRendering = pixels == 3 ? 'auto' : 'pixelated'
   renderer.setPixelRatio(1)
   renderer.setSize(
     Math.round(innerWidth * scale),
@@ -152,6 +169,7 @@ resize()
 addEventListener('resize', resize)
 function display() {
   let fov = 55
+  if (state != 'play') bike.visible = false
   if (state == 'menu') {
     actor.visible = false
     let t = clock * 0.11,
@@ -180,7 +198,16 @@ function display() {
     actor.visible = !firstPerson && dist > 1.15
     actor.position.copy(pos)
     actor.rotation.y = face
-    actor.userData.pose(phase, speed, jump)
+    actor.userData.pose(phase, riding ? 0 : speed, jump)
+    bike.visible = riding && !firstPerson && dist > 1.15
+    if (riding) {
+      bike.position.set(pos.x, jump, pos.z)
+      bike.rotation.set(0, face, lean, 'YXZ')
+      bike.userData.spin(travelled)
+      actor.position.y = 0.3
+      actor.rotation.set(0, face, lean, 'YXZ')
+      actor.userData.ride(travelled * 1.1)
+    } else actor.rotation.set(0, face, 0)
     let h = 1.74 + jump * 0.62,
       co = Math.cos(pitch)
     camera.position.set(
@@ -218,6 +245,12 @@ function display() {
   cloud.position.copy(camera.position)
   cloud.rotation.y = clock * 0.003
   dome.position.copy(camera.position)
+  if (drops.visible)
+    drops.position.set(
+      camera.position.x,
+      camera.position.y - ((clock * 21) % 12),
+      camera.position.z,
+    )
   for (let [i, { o, offset, dir, rate }] of crowd.entries()) {
     let x =
       i < 16
@@ -266,6 +299,25 @@ function tone(f, d = 0.15, delay = 0, vol = 0.065) {
   o.start(t)
   o.stop(t + d + 0.05)
 }
+let hiss
+function rainSound() {
+  if (!audio) return
+  if (!hiss) {
+    let n = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate),
+      d = n.getChannelData(0),
+      src = audio.createBufferSource(),
+      f = audio.createBiquadFilter()
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    hiss = audio.createGain()
+    src.buffer = n
+    src.loop = true
+    f.type = 'lowpass'
+    f.frequency.value = 2600
+    src.connect(f).connect(hiss).connect(audio.destination)
+    src.start()
+  }
+  hiss.gain.value = !muted && time == 3 ? 0.035 : 0
+}
 function soundIcon() {
   $('sound').innerHTML =
     '<svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path d="' +
@@ -280,6 +332,7 @@ $('sound').onclick = () => {
   audio ??= new AudioContext()
   audio.resume()
   muted = !muted
+  rainSound()
   soundIcon()
   tone(523)
   tone(784, 0.24, 0.08)
@@ -296,6 +349,9 @@ if (!document.fullscreenEnabled) show('full', false)
 
 let returning = 'play',
   velocity = new T.Vector2(),
+  lean = 0,
+  sprinting = false,
+  jumped = false,
   zoomTarget = zoom
 let keys = new Set(),
   joy = [0, 0],
@@ -327,7 +383,7 @@ function resetInput() {
   $('run').style.background = ''
 }
 function mode(s) {
-  if (s === 'atlas')
+  if (s === 'atlas' || s === 'board')
     returning = state === 'menu' ? 'menu' : state === 'pause' ? 'pause' : 'play'
   if (s !== 'play' && document.pointerLockElement === view)
     document.exitPointerLock()
@@ -335,7 +391,8 @@ function mode(s) {
 
   resetInput()
   state = s
-  for (let id of ['menu', 'custom', 'atlas', 'pause']) show(id, id == s)
+  for (let id of ['menu', 'custom', 'atlas', 'pause', 'board', 'card', 'result'])
+    show(id, id == s)
   for (let id of ['shade', 'footer']) show(id, s == 'menu')
   show('top', s == 'menu' || s == 'play')
   show('pauseBtn', s == 'play')
@@ -347,11 +404,31 @@ function mode(s) {
   }
   if (s == 'atlas') atlas()
   if (s == 'custom') editor()
+  if (s == 'board') quest.board()
   tone(446, 0.11)
+}
+function dress(look) {
+  scene.remove(actor)
+  actor.traverse((o) => {
+    if (o.geometry) o.geometry.dispose()
+  })
+  actor = person(look)
+}
+function ride(on = !riding) {
+  if (on === riding || state !== 'play') return
+  riding = on
+  $('bike').style.background = on ? '#ffcf45' : 'white'
+  tone(on ? 1180 : 880, 0.12)
+  tone(on ? 1180 : 660, 0.16, 0.12)
 }
 function editor() {
   $('picks').replaceChildren()
-  ;[colors, skins, hair, ['Short', 'Bun', 'Cap']].forEach((list, k) => {
+  ;[
+    colors,
+    skins,
+    hair,
+    ['Short', 'Bun', 'Cap'].concat(quest.graduated ? ['Grad'] : []),
+  ].forEach((list, k) => {
     let el = document.createElement('div')
     el.className = 'pick'
     el.textContent = ['Hoodie', 'Skin tone', 'Hair colour', 'Style'][k]
@@ -370,11 +447,7 @@ function editor() {
       if (style[k] === i) btn.classList.add('selected')
       btn.onclick = () => {
         style[k] = i
-        scene.remove(actor)
-        actor.traverse((o) => {
-          if (o.geometry) o.geometry.dispose()
-        })
-        actor = person(style)
+        dress(style)
         editor()
         tone(560)
         try {
@@ -387,6 +460,7 @@ function editor() {
   })
 }
 function go(i) {
+  quest.stop('Mission ended')
   let [name, x, z, u, v, a] = destinations[i]
   pos.set(u, 0, v)
   yaw = a
@@ -417,7 +491,10 @@ $('play').onclick = () => {
 }
 $('edit').onclick = () => mode('custom')
 $('done').onclick = () => mode('menu')
-$('home').onclick = () => mode('menu')
+$('home').onclick = () => {
+  quest.stop()
+  mode('menu')
+}
 $('pauseBtn').onclick = () => mode('pause')
 $('reset').onclick = () => go(0)
 function resume() {
@@ -435,23 +512,33 @@ $('startTravel').onclick =
   $('pauseTravel').onclick =
     () => mode('atlas')
 $('score').onclick = $('mapBtn').onclick = () => mode('atlas')
-$('time').onclick = () => {
-  time = (time + 1) % 3
-  $('time').textContent = 'Light · ' + ['Day', 'Sunset', 'Dusk'][time]
+function setLight(t) {
+  time = t
+  $('time').textContent = 'Light · ' + ['Day', 'Sunset', 'Dusk', 'Rain'][time]
   let [top, low, sun, hemi, power] = [
     ['#448dea', '#b9e9ff', '#ffe1b4', '#fff8ff', 1.92],
     ['#a38be0', '#ffcb91', '#ff9955', '#ffbfcb', 1.4],
-    ['#312f73', '#a685ce', '#b9aeff', '#858ed1', 1],
+    ['#232a63', '#a685ce', '#b9aeff', '#858ed1', 1],
+    ['#75899f', '#bcc8d1', '#dfe5ee', '#e2e8f0', 1.75],
   ][time]
-  dome.material.uniforms.high.value.set(top)
-  dome.material.uniforms.low.value.set(low)
+  env.high.value.set(top)
+  env.low.value.set(low)
+  env.night.value = [0, 0.25, 1, 0.16][time]
   scene.fog.color.set(time ? low : '#d6ecff')
   skyLight.color.set(hemi)
-  skyLight.groundColor.set(time ? top : '#efdbff')
+  skyLight.groundColor.set(time ? top : '#eadfce')
   skyLight.intensity = power
   sunlight.color.set(sun)
-  sunlight.intensity = time == 2 ? 0.8 : 2.03
+  sunlight.intensity = [2.03, 2.03, 0.8, 0.7][time]
+  scene.fog.density = time == 3 ? 0.0062 : 0.0036
+  drops.visible = time == 3
+  for (let o of cloud.children)
+    o.material.color.set(['#ffffff', '#ffd9c4', '#8c80b8', '#9aa6b2'][time])
+  rainSound()
   lightAt.x = 999
+}
+$('time').onclick = () => {
+  setLight((time + 1) % 4)
   resume()
 }
 const chart = canvas(4096),
@@ -534,6 +621,16 @@ function drawMap(big = false) {
       c.restore()
     }
   })
+  for (let [x, z] of quest.marks()) {
+    if (!big) {
+      let r = Math.hypot(x - ox, z - oz)
+      if (r > 66) {
+        x = ox + ((x - ox) * 66) / r
+        z = oz + ((z - oz) * 66) / r
+      }
+    }
+    dot(x, z, big ? 9 : 6, '#e94c67')
+  }
   let far =
     big && Math.max(...mark(pos.x, pos.z).map((a) => Math.abs(a - 480))) / 458
   c.translate(pos.x / Math.max(1, far), pos.z / Math.max(1, far))
@@ -635,14 +732,15 @@ function label() {
 }
 function leap() {
   if (jump < 0.001 && vy <= 0) {
-    vy = 5.9
+    vy = riding ? 4.3 : 5.9
+    jumped = true
     tone(330, 0.17)
   }
 }
 
 function prefs() {
   $('styleBtn').textContent =
-    'Pixels · ' + ['Chunky', 'Classic', 'Fine'][pixels]
+    'Detail · ' + ['Chunky', 'Classic', 'Fine', 'Sharp'][pixels]
   $('cameraBtn').textContent = firstPerson ? 'First person' : 'Third person'
   $('lockBtn').textContent = lockMouse ? 'Mouse look' : 'Drag to look'
   $('lockBtn').hidden = !fine.matches
@@ -662,7 +760,7 @@ function toggleView() {
   prefs()
 }
 $('styleBtn').onclick = () => {
-  pixels = (pixels + 1) % 3
+  pixels = (pixels + 1) % 4
   prefs()
   savePrefs()
   resize()
@@ -723,8 +821,21 @@ addEventListener('keydown', (e) => {
     else if (state === 'pause') resume()
     else if (state === 'atlas') closeAtlas()
     else if (state === 'custom') mode('menu')
+    else if (state === 'board') closeAtlas()
+    else if (state === 'card' || state === 'result') resume()
     return
   }
+  if (e.code === 'KeyJ') {
+    if (state === 'board') closeAtlas()
+    else if (state === 'play' || state === 'pause' || state === 'menu') mode('board')
+    return
+  }
+  if (e.code === 'KeyF' && (state === 'card' || state === 'play')) {
+    if (state === 'card') resume()
+    else quest.act()
+    return
+  }
+  if ((e.code === 'KeyT' || e.code === 'KeyM') && !['play', 'pause', 'menu', 'atlas'].includes(state)) return
   if (e.code === 'KeyT' || e.code === 'KeyM') {
     if (state === 'atlas') closeAtlas()
     else if (state !== 'custom') mode('atlas')
@@ -751,6 +862,7 @@ addEventListener('keydown', (e) => {
     return
   }
   if (e.code === 'Space') leap()
+  if (e.code === 'KeyB') ride()
   if (e.code === 'KeyR') {
     pitch = 0.13
     yaw = face - pi
@@ -831,6 +943,44 @@ $('run').onclick = () => {
   running = !running
   $('run').style.background = running ? '#ffcf45' : 'white'
 }
+const quest = quests({
+  pos,
+  camera,
+  collide,
+  toast,
+  tone,
+  mode,
+  setLight,
+  yaw: () => yaw,
+  light: () => time,
+  place([x, z, a], m) {
+    pos.set(x, 0, z)
+    yaw = a
+    face = pi + a
+    pitch = 0.1
+    vy = jump = speed = 0
+    if (m.grad) dress([style[0], style[1], style[2], 3])
+    mode('play')
+    ride(!!m.bike)
+    capture()
+  },
+  release() {
+    if (actor.userData.look != style.join()) dress(style)
+  },
+})
+$('boardBtn').onclick =
+  $('startBoard').onclick =
+  $('pauseBoard').onclick =
+    () => mode('board')
+$('closeBoard').onclick = closeAtlas
+$('quit').onclick = () => {
+  quest.stop('Mission ended')
+  resume()
+}
+$('closeCard').onclick = $('roam').onclick = resume
+$('toBoard').onclick = () => mode('board')
+$('act').onclick = () => quest.act()
+$('bike').onclick = () => ride()
 let nextMap = 0
 function update(dt) {
   const held = (...codes) => (codes.some((k) => keys.has(k)) ? 1 : 0)
@@ -838,9 +988,13 @@ function update(dt) {
     z = held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp') + joy[1],
     len = Math.hypot(x, z)
   let sprint = running || held('ShiftLeft', 'ShiftRight'),
-    target = (sprint ? 12.6 : 5.65) / Math.max(1, len)
+    target =
+      (riding ? (sprint ? 18.5 : 11.5) : sprint ? 12.6 : 5.65) /
+      Math.max(1, len)
+  sprinting = !!sprint && len > 0.05
   yaw += dt * 2.32 * (held('KeyQ') - held('KeyE'))
-  const damp = 1 - Math.exp(-dt * (len > 0.05 ? 23 : 33))
+  const damp =
+    1 - Math.exp(-dt * (riding ? (len > 0.05 ? 4.2 : 2.6) : len > 0.05 ? 23 : 33))
   velocity.x += (x * target - velocity.x) * damp
   velocity.y += (z * target - velocity.y) * damp
   if (velocity.length() < 0.03) velocity.set(0, 0)
@@ -850,7 +1004,10 @@ function update(dt) {
     oldZ = pos.z
   if (velocity.lengthSq() > 0) {
     let dif = Math.atan2(dx, dz) - face
-    face += Math.atan2(Math.sin(dif), Math.cos(dif)) * Math.min(1, dt * 16)
+    dif = Math.atan2(Math.sin(dif), Math.cos(dif))
+    face += dif * Math.min(1, dt * (riding ? 9 : 16))
+    lean +=
+      (T.MathUtils.clamp(-dif * 0.9, -0.32, 0.32) - lean) * Math.min(1, dt * 7)
     let n = Math.ceil(Math.hypot(dx, dz) / 0.21)
     for (let i = 0; i < n; i++) {
       let px = pos.x + dx / n,
@@ -872,12 +1029,14 @@ function update(dt) {
   speed +=
     (Math.min(1, moved / Math.max(0.0001, dt) / 9) - speed) *
     (1 - Math.exp(-dt * 14))
+  travelled += moved
+  if (riding && moved < velocity.length() * dt * 0.4) velocity.multiplyScalar(0.8)
   if (!jump) phase += moved * (sprint ? 1.41 : 1.99)
-  if (len && Math.floor(phase / pi) != lastStep && !jump) {
+  if (len && Math.floor(phase / pi) != lastStep && !jump && !riding) {
     lastStep = Math.floor(phase / pi)
     tone(92, 0.075, 0, 0.036)
   }
-  let desired = zoom + speed * 0.48,
+  let desired = zoom + speed * 0.48 + (riding ? 1.1 : 0),
     co = Math.cos(pitch)
   for (let t = 0.3; t < desired; t += 0.18) {
     let y = 1.74 + jump * 0.62 + t * Math.sin(pitch)
@@ -904,6 +1063,11 @@ function update(dt) {
       )
       ;[523, 659, 784, 1046].forEach((f, j) => tone(f, 0.32, j * 0.077))
     }
+  quest.update(dt, { sprint: sprinting, jumped, riding, clock })
+  jumped = false
+  let can = state === 'play' && quest.context()
+  show('act', !!can)
+  if (can && $('actText').textContent !== can) $('actText').textContent = can
   if (clock >= nextMap) {
     drawMap()
     label()
@@ -915,13 +1079,17 @@ show('loading', false)
 show('play', true)
 show('edit', true)
 show('startTravel', true)
+show('startBoard', true)
 let last = performance.now()
 function frame(now) {
   let dt = Math.min((now - last) / 1000, 0.085)
   last = now
   if (['menu', 'custom', 'play'].includes(state)) clock += dt
-  if (state === 'play') update(dt)
-  if ((state != 'atlas' && state != 'pause') || renderer.shadowMap.needsUpdate)
+  if (state === 'play') update(Math.max(dt, 1e-4))
+  if (
+    !['atlas', 'pause', 'board', 'card', 'result'].includes(state) ||
+    renderer.shadowMap.needsUpdate
+  )
     display()
   requestAnimationFrame(frame)
 }

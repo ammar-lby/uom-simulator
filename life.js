@@ -14,9 +14,10 @@ import {
   data,
   roadZ,
   mat,
+  env,
 } from './world'
 export const sunlight = new T.DirectionalLight(0xffe1b4, 2.24),
-  skyLight = new T.HemisphereLight(0xfff8ff, 0xe2d0ff, 1.58)
+  skyLight = new T.HemisphereLight(0xf6f9ff, 0xeadfce, 1.58)
 export function sky() {
   scene.add(skyLight, sunlight, sunlight.target)
   sunlight.castShadow = true
@@ -39,10 +40,7 @@ export function sky() {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: {
-        high: { value: new T.Color('#448dea') },
-        low: { value: new T.Color('#b9e9ff') },
-      },
+      uniforms: { high: env.high, low: env.low },
       vertexShader:
         'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `varying vec3 dir; uniform vec3 high,low;void main(){
@@ -52,7 +50,7 @@ export function sky() {
     }),
   )
   scene.add(dome)
-  scene.fog = new T.FogExp2('#d6ecff', 0.0062)
+  scene.fog = new T.FogExp2('#d6ecff', 0.0036)
   let cloud = new T.Group()
   scene.add(cloud)
   for (let i = 0; i < 29; i++) {
@@ -114,18 +112,20 @@ export function scenery() {
         0,
         -j * 0.58,
       )
-    for (let i = 0; i < 10; i++) {
-      let a = i * 2.4,
-        r = i < 7 ? 0.21 : 0.085,
-        y = i < 7 ? 0.6 + rand() * 0.19 : 0.84
+    // Clustered leaf masses on a lopsided crown: dark inside and below, bright on top
+    for (let i = 0; i < 30; i++) {
+      let a = i * 2.4 + rand() * 0.5,
+        q = (i + 0.5) / 30,
+        y = 0.49 + q * 0.42 + rand() * 0.05,
+        r = 0.29 * Math.sqrt(Math.max(0.04, 1 - (2 * q - 0.86) ** 2)) * (0.72 + rand() * 0.42)
       parts.orb(
-        new T.Color(color).multiplyScalar(0.61 + y * 0.51 + rand() * 0.2),
+        new T.Color(color).multiplyScalar(0.42 + y * 0.72 + rand() * 0.22),
         Math.sin(a) * r,
         y,
         Math.cos(a) * r,
-        0.185 + rand() * 0.07,
-        0.21 + rand() * 0.07,
-        0.19 + rand() * 0.06,
+        0.1 + rand() * 0.055,
+        0.085 + rand() * 0.05,
+        0.1 + rand() * 0.055,
         rand(),
         a,
         0,
@@ -153,8 +153,17 @@ export function scenery() {
   for (let x = -328; x < 490; x += 10 + rand() * 12)
     if (Math.abs(x) > 75) list.push([x, roadZ(x) + (rand() < 0.5 ? 10 : -10)])
   for (let i = 0; i < 9; i++) tree(0, 40, 9)
+  // Keep the main doors and photo views clear
+  let doors = [
+    [-196, 42, 11],
+    [-162, 30, 10],
+    [-246, 36, 9],
+    [277, 22, 9],
+    [-100, -69, 14],
+  ]
   let entries = list.filter(
     ([x, z]) =>
+      doors.every(([a, b, r]) => Math.hypot(x - a, z - b) > r) &&
       Math.hypot(x + 25, z - 60) > 9 &&
       Math.hypot(x + 9, z - 59) > 7 &&
       !solid(x, z) &&
@@ -419,6 +428,19 @@ export function person(style, extra = true) {
     box('#fff7df', 0, 2.004, 0.315, 0.136, 0.093, 0.017)
     box('#ffbf32', 0, 2.15, -0.013, 0.081, 0.04, 0.082)
   }
+  if (style[3] == 3) {
+    // Mortarboard, tassel and gown
+    let gown = '#231b30'
+    box(gown, 0, 1.96, -0.02, 0.69, 0.17, 0.67)
+    box(gown, 0, 2.08, 0, 0.98, 0.05, 0.98)
+    box('#ffc746', 0.4, 1.95, 0.4, 0.05, 0.28, 0.05)
+    box('#ffc746', 0.2, 2.115, 0.2, 0.5, 0.02, 0.04, 0, -pi / 4)
+    for (let s of [-1, 1]) {
+      box(gown, s * 0.23, 0.92, 0.02, 0.2, 0.92, 0.56)
+      box('#6b2c91', s * 0.13, 1.1, 0.29, 0.06, 0.5, 0.03)
+    }
+    box(gown, 0, 0.86, -0.24, 0.62, 1.02, 0.14)
+  }
   if (extra) {
     box(top, 0, 1.263, -0.202, 0.578, 0.17, 0.229)
     box('#482758', 0, 1.028, -0.314, 0.494, 0.558, 0.248)
@@ -479,5 +501,73 @@ export function person(style, extra = true) {
       legs[i].rotation.x = -f * (jump ? 0.46 : a * 0.76)
     }
   }
+  root.userData.look = style.join()
+  // Seated on the bike: hands on the bars, feet turning the pedals
+  root.userData.ride = (t) => {
+    torso.rotation.x = 0.3
+    torso.position.z = -0.24
+    for (let i = 0; i < 2; i++) {
+      arms[i].rotation.x = -1.15
+      legs[i].rotation.x = -0.95 + 0.42 * Math.sin(t + i * pi)
+    }
+  }
   return root
+}
+
+// Hire bike in the city's cycle-scheme yellow. Local +z is forwards.
+export function bicycle() {
+  let root = new T.Group(),
+    b = new Batch(),
+    wheels = []
+  scene.add(root)
+  let bar = (c, y0, z0, y1, z1, t = 0.055, x = 0) =>
+    b.box(c, x, (y0 + y1) / 2, (z0 + z1) / 2, t, Math.hypot(y1 - y0, z1 - z0), t, Math.atan2(z1 - z0, y1 - y0))
+  let frame = '#ffc21f',
+    dark = '#2b2a33'
+  bar(frame, 0.37, -0.52, 0.42, 0, 0.05)
+  bar(frame, 0.42, 0, 0.92, -0.22, 0.08)
+  bar(frame, 0.42, 0, 0.88, 0.42, 0.1)
+  bar(frame, 0.78, -0.18, 0.86, 0.42, 0.06)
+  bar(frame, 0.37, -0.52, 0.8, -0.2, 0.05)
+  bar(dark, 0.37, 0.56, 1.08, 0.38, 0.06)
+  b.box(dark, 0, 0.95, -0.24, 0.17, 0.07, 0.3)
+  b.box(dark, 0, 1.09, 0.36, 0.58, 0.045, 0.045)
+  b.box('#6b2c91', 0, 0.9, 0.6, 0.38, 0.24, 0.26)
+  for (let z of [-0.52, 0.56]) b.box(frame, 0, 0.71, z, 0.08, 0.03, 0.5)
+  b.box('#fff5c5', 0, 0.98, 0.76, 0.09, 0.09, 0.04)
+  b.box('#e23b3b', 0, 0.78, -0.8, 0.09, 0.07, 0.03)
+  b.finish(root)
+  for (let z of [-0.52, 0.56]) {
+    let g = new T.Group(),
+      w = new Batch()
+    w.add(new T.TorusGeometry(0.33, 0.032, 6, 22), '#1d1c22', 0, 0, 0, 1, 1, 1, 0, pi / 2)
+    for (let i = 0; i < 4; i++)
+      w.box('#c9ccd2', 0, 0, 0, 0.012, 0.64, 0.012, (i * pi) / 4)
+    w.finish(g)
+    g.position.set(0, 0.36, z)
+    root.add(g)
+    wheels.push(g)
+  }
+  root.userData.spin = (d) => wheels.forEach((w) => (w.rotation.x = d / 0.36))
+  return root
+}
+// Streaks tile every 12 m, so sliding the group down and wrapping looks endless.
+export function rain() {
+  let p = []
+  for (let i = 0; i < 1500; i++) {
+    let x = (rand() - 0.5) * 44,
+      y = rand() * 12,
+      z = (rand() - 0.5) * 44
+    for (let k of [-12, 0, 12]) p.push(x, y + k, z, x + 0.05, y + k + 0.55, z)
+  }
+  let g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  let o = new T.LineSegments(
+    g,
+    new T.LineBasicMaterial({ color: '#e4edf5', transparent: true, opacity: 0.42, depthWrite: false }),
+  )
+  o.frustumCulled = false
+  o.visible = false
+  scene.add(o)
+  return o
 }

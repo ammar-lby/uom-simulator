@@ -7,6 +7,12 @@ export const scene = new T.Scene(),
   pi = Math.PI,
   TAU = 2 * pi,
   grid = new Grid(12)
+// Shared by the sky and every glazed surface, so windows reflect the current light.
+export const env = {
+  high: { value: new T.Color('#448dea') },
+  low: { value: new T.Color('#b9e9ff') },
+  night: { value: 0 },
+}
 export function canvas(w, h = w) {
   let c = document.createElement('canvas')
   c.width = w
@@ -86,7 +92,7 @@ export class Batch {
       rot,
     )
   }
-  finish(parent = scene) {
+  finish(parent = scene, material = mat) {
     if (!this.i.length) return
     let g = new T.BufferGeometry()
     for (let [key, arr] of [
@@ -96,7 +102,7 @@ export class Batch {
     ])
       g.setAttribute(key, new T.Float32BufferAttribute(arr, 3))
     g.setIndex(this.i)
-    return mesh(g, mat, parent)
+    return mesh(g, material, parent)
   }
 }
 export function sign(
@@ -113,8 +119,10 @@ export function sign(
   font = 'bold 66px Arial',
 ) {
   let c = canvas(Math.min(2048, Math.ceil((w / h) * 128)), 128)
-  c.fillStyle = bg
-  c.fillRect(0, 0, c.canvas.width, 128)
+  if (bg) {
+    c.fillStyle = bg
+    c.fillRect(0, 0, c.canvas.width, 128)
+  }
   c.font = font
   c.textAlign = 'center'
   c.textBaseline = 'middle'
@@ -122,7 +130,7 @@ export function sign(
   c.fillText(str, c.canvas.width / 2, 69, c.canvas.width * 0.92)
   let o = mesh(
     new T.PlaneGeometry(w, h),
-    new T.MeshBasicMaterial({ map: texture(c) }),
+    new T.MeshBasicMaterial({ map: texture(c), transparent: !bg, alphaTest: bg ? 0 : 0.3 }),
     group,
   )
   o.castShadow = false
@@ -309,14 +317,23 @@ function facade(mode) {
     side: T.DoubleSide,
     vertexColors: true,
   })
-  m.onBeforeCompile = (s) =>
-    (s.fragmentShader = s.fragmentShader.replace(
-      '#include <color_fragment>',
-      'diffuseColor.rgb *= mix(vec3(1.),vColor,smoothstep(.34,.56,diffuseColor.r));',
-    ))
+  m.onBeforeCompile = (s) => {
+    s.uniforms.night = env.night
+    s.fragmentShader =
+      'uniform float night;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          'float pane=1.-smoothstep(.24,.4,diffuseColor.r);\ndiffuseColor.rgb *= mix(vec3(1.),vColor,smoothstep(.34,.56,diffuseColor.r));',
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          'vec3 q=fract(floor(vMapUv).xyx*vec3(.1031,.1130,.1377)+vColor.r);q+=dot(q,q.yzx+33.33);outgoingLight+=vec3(1.,.62,.27)*night*pane*step(.5,fract((q.x+q.y)*q.z))*.75;\n#include <opaque_fragment>',
+        )
+  }
   return m
 }
-export function buildings() {
+export function buildings(replaced = []) {
   const mats = [0, 1, 2].map(facade),
     chunks = {},
     heights = {
@@ -325,15 +342,12 @@ export function buildings() {
       79714496: 15,
       217171535: 15,
       217170046: 16,
-      334619210: 22,
-      172821442: 21,
-      354359689: 17,
+      452432847: 62,
+      1041087782: 17,
       135918197: 15,
-      79713960: 20,
       216684105: 18,
-      75361245: 15,
     }
-  let custom = [1064044304, 217170181, 217170609, 354359690, 1839024]
+  let custom = [1064044304, 217170181, 217170609, 1839024, ...replaced]
   for (let { id, n, r, h, l, type } of data.b) {
     if (custom.includes(id)) continue
     let ring = r[0],
