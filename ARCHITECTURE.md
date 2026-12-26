@@ -92,4 +92,4 @@ GitHub Actions runs the build, the unit tests and the bot on every push to `main
 
 - Building heights are estimated from storeys in photos. The map has none for these buildings.
 - The ground is level.
-- Speed has been measured on one real graphics chip, a laptop's built-in AMD Radeon 760M: about 4 ms a frame at 1920 × 1200 with every effect on, plugged in, and a steady 180 frames a second on a full-speed bike ride. On battery the chip slows down and frames take two to three times as long. Other hardware has not been tested.
+- Speed has been measured on one laptop, at 1920 × 1200 with every effect on and plugged in, during a full-speed bike ride. Its built-in AMD Radeon 760M averaged 88 frames a second (about 12 ms a frame) and its NVIDIA RTX 4050 175 to 180 (about 4 ms). On battery saver the browser itself held every page to about 30. Other hardware has not been tested.

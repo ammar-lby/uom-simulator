@@ -76,4 +76,4 @@ Buses are solid and can knock the player over. It is played as slapstick: a tumb
 
 ## Budgets
 
-Measured in the automated run: 87 to 135 draw calls and about 289,000 to 548,000 triangles at the six checked views, counting the shadow pass, WebGL error 0. The ground is about 75,000 of those triangles. Each landmark uses at most three merged meshes, plus its signs. On a built-in Radeon 760M at 1920 × 1200, plugged in, a frame takes about 4 ms and a full-speed bike ride held 180 frames a second.
+Measured in the automated run: 87 to 135 draw calls and about 289,000 to 548,000 triangles at the six checked views, counting the shadow pass, WebGL error 0. The ground is about 75,000 of those triangles. Each landmark uses at most three merged meshes, plus its signs. At 1920 × 1200, plugged in, a full-speed bike ride averaged 88 frames a second on a built-in Radeon 760M and 175 to 180 on an RTX 4050.
