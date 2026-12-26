@@ -25,6 +25,8 @@ module.exports = async (extra, viewport, gpu = false) => {
       : ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
   })
   let p = await browser.newPage({ viewport, offline: true }), errors = []
+  // Even a hidden browser can capture the real mouse, so a test must never ask for it
+  await p.addInitScript(() => (Element.prototype.requestPointerLock = () => Promise.reject(Error('no mouse capture in tests'))))
   p.on('pageerror', (e) => errors.push(String(e)))
   p.on('console', (m) => m.type() == 'error' && errors.push(m.text()))
   await p.goto(pathToFileURL(file).href)

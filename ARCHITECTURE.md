@@ -83,7 +83,7 @@ The detailed Main Library and Old Quadrangle were added later and cost about 10 
 | Command | What it covers |
 | --- | --- |
 | `npm test` | Point in polygon, closest point, grid against a full scan, easing, bus paths and impacts, map data, credits, offline build |
-| `npm run verify` | A bot finds its own routes with A*, reaches every destination, bee and sign, finishes all eight missions, gets hit by six buses and runs the finishing passes once |
+| `npm run verify` | A bot finds its own routes with A*, reaches every destination, bee and sign, finishes all eight missions, gets hit by six buses and runs the finishing passes once. It also checks that a refused mouse capture is retried, and that the picture keeps its shape and your character stays in view at seven window sizes |
 | `npm run bench` | Frame time, draw calls and triangles at five fixed viewpoints |
 
 GitHub Actions runs the build, the unit tests and the bot on every push to `main`. It also fails if the committed build does not match the source.

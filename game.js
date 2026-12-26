@@ -329,6 +329,9 @@ const shots = [
   { name: 'John Owens Building', from: [-6, 3, -26], to: [2, 5, -30], look: [16, 11, -58], view: 60 },
   { name: 'Holy Name Church', from: [-226, 3, 26], to: [-214, 6, 20], look: [-196, 25, 62], view: 64 },
 ]
+let offset = [0, 0]
+// Slide the picture by a share of its size. The full size must have the window's own shape, or three.js squashes it.
+const shiftView = (x, y) => camera.setViewOffset(aspect, 1, x * aspect, y, aspect, 1)
 function display() {
   let fov = 55
   if (state != 'play') bike.visible = false
@@ -350,10 +353,17 @@ function display() {
     actor.position.set(0, 0, 29)
     actor.rotation.y = -0.23 + Math.sin(clock) * 0.19
     actor.userData.pose(clock, 0.04)
-    let tall = aspect <= 1
-    camera.position.set(0, 1.24, tall ? 32.9 : 32.4)
-    camera.lookAt(tall ? 0 : (-1.13 * aspect) / 1.7, tall ? -0.33 : 1.05, 29)
-    fov = tall ? 80 : 46
+    // Stand in the larger space beside or above the panel, whatever the window's shape
+    let box = $('custom').firstElementChild.getBoundingClientRect(),
+      back = (w, h) => Math.max(2.6 / (0.88 * h), 1.9 / (0.9 * w * aspect)) / 2 / Math.tan((23 * pi) / 180),
+      right = box.right / innerWidth,
+      top = box.top / innerHeight,
+      beside = back(Math.max(0.01, 1 - right), 1),
+      above = back(1, Math.max(0.01, top))
+    offset = beside < above ? [-right / 2, 0] : [0, (1 - top) / 2]
+    camera.position.set(0, 1.16, 29 + Math.min(beside, above))
+    camera.lookAt(0, 1.16, 29)
+    fov = 46
     shadow(0, 0)
   } else {
     actor.visible = !firstPerson && dist > 1.15
@@ -408,7 +418,8 @@ function display() {
   camera.fov = fov
   camera.clearViewOffset()
   // Leave room for the menu: subject to the right on wide screens, above it on tall ones
-  if (state == 'menu') camera.setViewOffset(1, 1, aspect > 1 ? -0.15 : 0, aspect > 1 ? 0 : 0.16, 1, 1)
+  if (state == 'custom') shiftView(...offset)
+  if (state == 'menu') shiftView(aspect > 1 ? -0.15 : 0, aspect > 1 ? 0 : 0.16)
   else if ($('veil').style.opacity != 0) $('veil').style.opacity = 0
   if (state != 'menu' && state != 'custom' && !firstPerson) {
     let frac = aspect < 1 ? 0.17 : 0.091
@@ -457,7 +468,7 @@ function display() {
       i < 16
         ? roadZ(x) + (i % 4 < 2 ? -1 : 1) * (6.95 + (i % 3) * 0.43)
         : -18 - (i % 3) * 9.2
-    let show = Math.hypot(x - camera.position.x, z - camera.position.z) < 105 && !solid(x, z)
+    let show = Math.hypot(x - camera.position.x, z - camera.position.z) < 105 && !solid(x, z) && (state != 'custom' || Math.hypot(x, z - 32) > 9)
     people.set(
       i,
       x,
@@ -709,6 +720,7 @@ $('pauseBtn').onclick = () => mode('pause')
 $('reset').onclick = () => go(0)
 function resume() {
   mode('play')
+  cursorMode = false
   capture()
 }
 function closeAtlas() {
@@ -994,7 +1006,11 @@ $('sens').oninput = () => {
   prefs()
   savePrefs()
 }
-function capture() {
+function capture(again) {
+  if (!again) {
+    clearTimeout(asking)
+    asks = 0
+  }
   if (
     state !== 'play' ||
     !fine.matches ||
@@ -1012,9 +1028,18 @@ function capture() {
     fallback()
   }
 }
+// Browsers refuse to take the mouse back for about a second after Esc, so keep asking for a moment
+let asks = 0,
+  asking = 0
 function fallback() {
-  if (state === 'play' && document.pointerLockElement !== view)
+  if (state !== 'play' || cursorMode || document.pointerLockElement === view) return
+  clearTimeout(asking)
+  if (view.requestPointerLock && asks++ < 8) asking = setTimeout(() => cursorMode || capture(true), 250)
+  else {
+    asks = 0
     $('lookHint').textContent = 'Drag to look'
+    toast('Click the game to look around with the mouse')
+  }
 }
 document.addEventListener('pointerlockerror', fallback)
 let cursorMode = false,
@@ -1022,7 +1047,12 @@ let cursorMode = false,
 document.addEventListener('pointerlockchange', () => {
   let active = document.pointerLockElement === view
   if (!active && hadLock && state === 'play' && !cursorMode) mode('pause')
-  if (active) cursorMode = false
+  if (active) {
+    cursorMode = false
+    asks = 0
+    drag = null
+    settle = 2
+  }
   hadLock = active
   prefs()
 })
@@ -1072,6 +1102,7 @@ addEventListener('keydown', (e) => {
       cursorMode = true
       document.exitPointerLock()
     } else {
+      cursorMode = false
       capture()
     }
     return
@@ -1112,9 +1143,16 @@ function look(dx, dy, gain) {
     firstPerson ? 1.44 : 1.22,
   )
 }
+// A captured mouse sometimes reports one huge leapt, mostly as the capture starts. Leave those out.
+let settle = 0,
+  flow = 0
 document.addEventListener('mousemove', (e) => {
-  if (state === 'play' && document.pointerLockElement === view)
-    look(e.movementX, e.movementY, 0.00255)
+  if (state !== 'play' || document.pointerLockElement !== view) return
+  let far = Math.hypot(e.movementX, e.movementY),
+    leapt = far > 200 + flow * 6 || (settle > 0 && far > 40)
+  settle--
+  flow = flow * 0.6 + Math.min(far, 200) * 0.4
+  if (!leapt) look(e.movementX, e.movementY, 0.00255)
 })
 view.onpointerdown = (e) => {
   if (state !== 'play' || document.pointerLockElement === view) return
@@ -1125,6 +1163,7 @@ view.onpointerdown = (e) => {
 view.onpointermove = (e) => {
   if (!drag || e.pointerId !== drag[2] || document.pointerLockElement === view)
     return
+  if (e.pointerType === 'mouse' && !e.buttons) return (drag = null)
   look(
     e.clientX - drag[0],
     e.clientY - drag[1],

@@ -43,6 +43,22 @@ window.checkFinish=()=>{ // The bot draws in software, which skips the finishing
  for(const [level,dir] of [[2,1],[2,-1],[1,1],[0,1]]){f.level=level;camera.position.set(0,3,0);camera.lookAt(-118*dir,20,104*dir);camera.updateMatrixWorld();f.render(scene,camera)
   const gl=renderer.getContext(),px=new Uint8Array(4);gl.readPixels(160,100,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);out.push(level+(px[0]+px[1]+px[2]>20&&!gl.getError()?' ok':' BAD'))}
  return out}
+window.checkEditor=()=>{ // The whole character must be on screen, clear of the panel
+ mode('custom');resize();display();camera.updateMatrixWorld();actor.updateMatrixWorld(true)
+ const b=new T.Box3().setFromObject(actor),p=$('custom').firstElementChild.getBoundingClientRect(),xs=[],ys=[]
+ for(const x of [-.75,.75])for(const y of [0,b.max.y])for(const z of [-.4,.4]){const v=new T.Vector3(x,y,29+z).project(camera);xs.push((v.x+1)/2*innerWidth);ys.push((1-v.y)/2*innerHeight)}
+ const [l,r,t,d]=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)]
+ let shape='';for(const s of ['custom','menu','play']){mode(s);display();const e=camera.projectionMatrix.elements;if(Math.abs(e[5]/e[0]*innerHeight/innerWidth-1)>.02)shape+=' stretched in '+s}
+ mode('menu');if(shape)return 'BAD'+shape;return l>=0&&r<=innerWidth&&t>=0&&d<=innerHeight&&(l>=p.right-12||d<=p.top+4)&&(d-t>innerHeight*.3||r-l>innerWidth*.3)?'ok':'BAD '+[l,r,t,d,p.right,p.top].map(Math.round)}
+window.checkMouse=async()=>{ // A refused capture is tried again, and one wild reading does not spin the view
+ const out=[],wait=ms=>new Promise(r=>setTimeout(r,ms)),real=view.requestPointerLock;let n=0,held=null
+ Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>held})
+ view.requestPointerLock=()=>++n<4?Promise.reject(Error('too soon')):(held=view,document.dispatchEvent(new Event('pointerlockchange')),Promise.resolve())
+ lockMouse=true;resume();await wait(1300);out.push('capture retried '+(held===view||!fine.matches?'ok':'BAD'))
+ const move=(x)=>{const e=new MouseEvent('mousemove');Object.defineProperty(e,'movementX',{value:x});Object.defineProperty(e,'movementY',{value:0});document.dispatchEvent(e)}
+ held=view;for(let i=0;i<4;i++)move(5);let y=yaw;move(900);out.push('jump ignored '+(yaw===y?'ok':'BAD'))
+ for(const x of [8,30,90,180,240])move(x);out.push('fast turn kept '+(Math.abs(y-yaw-548*.00255*sensitivity)<.01?'ok':'BAD'))
+ delete document.pointerLockElement;view.requestPointerLock=real;mode('menu');return out}
 window.ready=true`
 ;(async () => {
   let { browser, p, errors } = await open(
@@ -66,7 +82,16 @@ window.ready=true`
     let finish = await p.evaluate(() => window.checkFinish())
     console.log('Finishing passes:', finish.join(' | '))
     fail ||= finish.some((f) => f.includes('BAD'))
+    let mouse = await p.evaluate(() => window.checkMouse())
+    console.log('Mouse:', mouse.join(' | '))
+    fail ||= mouse.some((m) => m.includes('BAD'))
     console.log((await p.evaluate(() => window.perf())).join('\n'))
+    for (let [width, height] of [[1920, 950], [1280, 640], [2560, 1080], [1080, 1750], [960, 950], [390, 844], [844, 390]]) {
+      await p.setViewportSize({ width, height })
+      let r = await p.evaluate(() => window.checkEditor())
+      console.log('Character screen', width + ' × ' + height + ':', r)
+      fail ||= r != 'ok'
+    }
     if (errors.length) (fail = true), console.log('Console errors:', [...new Set(errors)].slice(0, 6))
   } finally {
     await browser.close()
