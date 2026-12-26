@@ -4,8 +4,10 @@ import { T, sunAt } from './world'
 
 const quad = `varying vec2 uv0;void main(){uv0=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
 const noise = `float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}\n`
-const viewPos = `uniform sampler2D depth;uniform mat4 inv;
-vec3 at(vec2 u){vec4 p=inv*vec4(vec3(u,textureLod(depth,u,0.).r)*2.-1.,1.);return p.xyz/p.w;}\n`
+// Distance and position in front of the camera, straight from the terms of its projection
+const viewPos = `uniform sampler2D depth;uniform vec2 zs;uniform vec4 xy;
+float far(vec2 u){return zs.y/(textureLod(depth,u,0.).r*2.-1.+zs.x);}
+vec3 at(vec2 u){float z=far(u);return vec3((u*2.-1.+xy.zw)*xy.xy*z,-z);}\n`
 
 export function finisher(renderer) {
   const scene = new T.Scene(),
@@ -32,6 +34,8 @@ export function finisher(renderer) {
     rays = target()
 
   // Contact shadows: darken points that have solid things close by in front of them
+  const zs = new T.Vector2(),
+    xy = new T.Vector4()
   const contactMat = pass(
     viewPos + noise + `uniform vec2 px;uniform float focal;
 void main(){ vec3 P=at(uv0); if(P.z<-140.){gl_FragColor=vec4(1.);return;}
@@ -43,16 +47,16 @@ void main(){ vec3 P=at(uv0); if(P.z<-140.){gl_FragColor=vec4(1.);return;}
   sum+=max(0.,dot(v,N)-.02-.0012*-P.z)/(d+.06)*max(0.,1.-d/(R*R)); }
  float open=max(0.,1.-sum*.17);
  gl_FragColor=vec4(vec3(mix(open,1.,smoothstep(70.,140.,-P.z))),1.); }`,
-    { depth, inv: null, px: new T.Vector2(), focal: 1 },
+    { depth, zs, xy, px: new T.Vector2(), focal: 1 },
   )
   // Average the 4 × 4 noise pattern without crossing depth edges
   const smoothMat = pass(
     viewPos + `uniform sampler2D src;uniform vec2 px;
-void main(){ float z=at(uv0).z,sum=0.,all=0.;
+void main(){ float z=far(uv0),sum=0.,all=0.;
  for(int i=0;i<4;i++)for(int j=0;j<4;j++){ vec2 u=uv0+(vec2(float(i),float(j))-1.5)*px;
-  float w=max(.001,1.-abs(at(u).z-z)/(.25-.02*z)); sum+=texture2D(src,u).r*w; all+=w; }
+  float w=max(.001,1.-abs(far(u)-z)/(.25+.02*z)); sum+=texture2D(src,u).r*w; all+=w; }
  gl_FragColor=vec4(vec3(sum/all),1.); }`,
-    { depth, inv: null, src: contact[0].texture, px: new T.Vector2() },
+    { depth, zs, xy, src: contact[0].texture, px: new T.Vector2() },
   )
   const downMat = pass(
     `uniform sampler2D src;uniform vec2 px;uniform float cut;
@@ -126,8 +130,10 @@ void main(){ vec3 c=texture2D(src,uv0).rgb;
         lastMat.uniforms.level.value = fx.level
         lastMat.uniforms.shafts.value = 0
         if (fx.level > 1) {
-          contactMat.uniforms.inv.value = smoothMat.uniforms.inv.value = camera.projectionMatrixInverse
-          contactMat.uniforms.focal.value = camera.projectionMatrix.elements[5] / 2
+          let e = camera.projectionMatrix.elements
+          zs.set(e[10], e[14])
+          xy.set(1 / e[0], 1 / e[5], e[8], e[9])
+          contactMat.uniforms.focal.value = e[5] / 2
           draw(contactMat, contact[0])
           draw(smoothMat, contact[1])
           let facing = camera.getWorldDirection(ahead).dot(sun.copy(sunAt).normalize())

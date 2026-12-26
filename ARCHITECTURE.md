@@ -52,7 +52,7 @@ Press **I** in the game to see the collision shapes.
 | Smeared kerbs and lawns | Roads, paths, lawns and markings are flat geometry painted in order over one slab, so edges stay sharp at any distance. Only soft shade under walls and trees is an image |
 | Soft picture | Auto detail starts at the screen's own resolution |
 | Slow graphics chips | Auto detail gives up effects first, then lowers the render size, checks that it helped, then shortens the view. It ignores throttled background tabs and recovers when there is room |
-| Battery savers that cap the browser at 30 frames a second | When frames arrive slowly, the game times how long one takes to draw. If drawing is quick, the picture stays sharp |
+| Battery savers that cap the browser at 30 frames a second | When frames arrive slowly, the game times how long one takes to draw. If drawing is quick, the picture stays sharp and a message says why it is not smoother |
 | Stutter on first sight of a building | Every mesh and shader is drawn once behind the loading screen |
 
 ### Finishing passes
@@ -92,4 +92,4 @@ GitHub Actions runs the build, the unit tests and the bot on every push to `main
 
 - Building heights are estimated from storeys in photos. The map has none for these buildings.
 - The ground is level.
-- Speed has been measured on one real graphics chip, a laptop's built-in AMD Radeon 760M: 91 to 111 frames a second at 1920 × 1200 with every effect on, at five places. Other hardware has not been tested.
+- Speed has been measured on one real graphics chip, a laptop's built-in AMD Radeon 760M: about 4 ms a frame at 1920 × 1200 with every effect on, plugged in, and a steady 180 frames a second on a full-speed bike ride. On battery the chip slows down and frames take two to three times as long. Other hardware has not been tested.

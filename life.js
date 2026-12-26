@@ -54,7 +54,7 @@ export function sky(shadowSize = 2048) {
  // Warm glow round the sun, cooler sky opposite it
  float s=dot(d,at);c=mix(c,mix(mid,high,.45),.34*smoothstep(.1,-.9,s)*(1.-smoothstep(0.,.5,y)));
  c=mix(c,low,.75*pow(max(s,0.),7.));c=mix(c,sun,.8*pow(max(s,0.),90.));
- c=mix(c,vec3(1.,.97,.84),smoothstep(.99885,.99905,s));
+ c=mix(c,vec3(1.,.97,.84),smoothstep(.99885,.99905,s)*smoothstep(.65,.95,sun.r)); // no disc behind rain clouds
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`,

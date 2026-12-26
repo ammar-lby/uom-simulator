@@ -342,21 +342,27 @@ class Paint {
     this.tri([x + a, z + b], [X + a, Z + b], [X - a, Z - b])
     this.tri([x + a, z + b], [X - a, Z - b], [x - a, z - b])
   }
-  // A line with round ends and corners
-  stroke(line, w) {
-    for (let i = 0; i < line.length; i++) {
-      let [x, z] = line[i],
-        a = line[i - 1],
-        b = line[i + 1]
-      if (b) this.segment(line[i], b, w)
-      if (a && b) {
-        let bend = Math.atan2(b[1] - z, b[0] - x) - Math.atan2(z - a[1], x - a[0])
-        if (Math.abs(Math.sin(bend)) < 0.03 && Math.cos(bend) > 0) continue
-      }
-      let n = w > 3 ? 18 : 10,
-        rim = (j) => [x + Math.cos((j * TAU) / n) * w * 0.5, z + Math.sin((j * TAU) / n) * w * 0.5]
-      for (let j = 0; j < n; j++) this.tri([x, z], rim(j), rim(j + 1))
+  // Part of a disc, from one angle round to another
+  fan([x, z], r, from, turn) {
+    let n = Math.ceil(Math.abs(turn) / (r > 1.5 ? 0.3 : 0.55)),
+      rim = (i) => [x + Math.cos(from + (turn * i) / n) * r, z + Math.sin(from + (turn * i) / n) * r]
+    for (let i = 0; i < n; i++) this.tri([x, z], rim(i), rim(i + 1))
+  }
+  // A line with round ends, and only the open side of each bend filled in
+  stroke(points, w) {
+    let line = points.filter((p, i) => !i || Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) > 1e-4),
+      heading = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0])
+    if (line.length < 2) return
+    for (let i = 1; i < line.length; i++) {
+      this.segment(line[i - 1], line[i], w)
+      if (i == line.length - 1) break
+      let a = heading(line[i - 1], line[i]),
+        bend = heading(line[i], line[i + 1]) - a
+      bend = Math.atan2(Math.sin(bend), Math.cos(bend))
+      if (Math.abs(bend) > 0.01) this.fan(line[i], w / 2, a - (Math.sign(bend) * pi) / 2, bend)
     }
+    this.fan(line[0], w / 2, heading(line[0], line[1]) + pi / 2, pi)
+    this.fan(line.at(-1), w / 2, heading(line.at(-2), line.at(-1)) - pi / 2, pi)
   }
   dashes(line, w, on, off) {
     let t = 0

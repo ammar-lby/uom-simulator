@@ -90,7 +90,7 @@ The build creates a standalone HTML file in the dist folder, and a copy in docs 
 - `bake.cjs` is optional. It rebuilds the map from an OpenStreetMap API 0.6 JSON extract named `map.json` using the box `-2.2415,53.4612,-2.2263,53.4722`. The included data.json is enough to build the game. Changes to the source map may require adjustments to the landmark IDs and locations.
 - `verify.cjs` plays the built game in local Chrome or Edge. A bot finishes every mission and checks every destination, bee and sign. Set `CHROME_PATH` if your browser is somewhere unusual.
 - `tools/snap.cjs` saves snapshots from any camera position, for comparing a building with a photo.
-- `tools/film.cjs` films a trailer of the game with a graphics chip and ffmpeg.
+- `tools/film.cjs` films a trailer of the game with a graphics chip and ffmpeg. `tools/score.cjs` makes its soundtrack.
 - `DESIGN.md` records the art direction, the photos used and what is still inferred.
 
 ## Credits

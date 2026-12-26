@@ -194,7 +194,7 @@ function shadow(x, z) {
   renderer.shadowMap.needsUpdate = true
 }
 // Auto starts at the screen's own resolution and moves between these pixel counts to keep the frame rate up
-const auto = { px: fine.matches ? 5e6 : 1.8e6, max: fine.matches ? 5e6 : 2.6e6, min: 3.2e5, slow: 0, fast: 0, hold: 0, n: 0, sum: 0, fps: 60, tier: 0, before: 0, wasted: 0, done: false, stalled: false, rises: 0, cost: Infinity }
+const auto = { px: fine.matches ? 5e6 : 1.8e6, max: fine.matches ? 5e6 : 2.6e6, min: 3.2e5, slow: 0, fast: 0, hold: 0, n: 0, sum: 0, fps: 60, tier: 0, before: 0, wasted: 0, done: false, stalled: false, rises: 0, cost: Infinity, capped: 0 }
 function resize() {
   aspect = innerWidth / innerHeight
   camera.aspect = aspect
@@ -245,6 +245,12 @@ function pace(ms) {
   auto.cost = Infinity
   auto.fps = 1000 / avg
   if (pixels != 4) return
+  // About 30 a second although drawing is quick: the browser is holding back, which is what battery savers do
+  auto.capped = avg > 28 && avg < 40 && cost < avg * 0.8 ? auto.capped + 1 : 0
+  if (auto.capped > 2 && state == 'play' && !auto.told && $('toast').hidden) {
+    auto.told = true
+    toast('Your browser is limiting the game to 30 fps. Plug in or turn off battery saver for smoother play.')
+  }
   auto.hold--
   if (avg > 19.5 && cost > avg * 0.8) {
     auto.fast = 0
@@ -604,7 +610,7 @@ function mode(s) {
   if (s == 'board') quest.board()
   if (s == 'pause')
     $('perf').textContent =
-      Math.round(auto.fps) + ' fps · ' + renderer.domElement.width + ' × ' + renderer.domElement.height + ' · ' + gpu.slice(0, 60)
+      Math.round(auto.fps) + ' fps · ' + (auto.capped > 2 ? 'limited by your browser, often battery saver · ' : '') + renderer.domElement.width + ' × ' + renderer.domElement.height + ' · ' + gpu.slice(0, 60)
   tone(446, 0.11)
 }
 function dress(look) {
