@@ -4,7 +4,7 @@
 //   node tools/film.cjs outDir --stills    the start, middle and end of every shot, for checking
 //   node tools/film.cjs outDir --stills scale    nine frames of one shot
 const open = require('./browser.cjs'), fs = require('fs'), path = require('path'), { spawn } = require('child_process'), score = require('./score.cjs')
-const W = 1920, H = 1080, FPS = 60, CREWS = 3, FINE = 1.5, FADE = 0.4 // drawn larger than the film, then shrunk
+const W = 1920, H = 1080, FPS = 60, CREWS = 3, FINE = 1.5, FADE = 0.2 // drawn larger than the film, then shrunk
 const extra = `
 import { missions } from './quests'
 let cam=null, shot=null
@@ -14,7 +14,10 @@ window.requestAnimationFrame=()=>0
 const mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k), soft=k=>k*k*(3-2*k)
 const glide=(from,to,look,look2=look,fov=52)=>({ start(){go(0);pos.set((look[0]+from[0])/2,0,(look[2]+from[2])/2)}, step(k){let e=k*.7+soft(k)*.3;cam={at:mix(from,to,e),look:mix(look,look2,e),fov};shadow((from[0]+look[0])/2,(from[2]+look[2])/2);clock+=1/${FPS}} })
 const toward=(x,z)=>{yaw=Math.atan2(pos.x-x,pos.z-z);keys.add('KeyW')}
-const tick=()=>{clock+=1/${FPS};update(1/${FPS});ease(1/${FPS})}
+const tick=(s=1)=>{s/=${FPS};clock+=s;update(s);ease(s)}
+// Time slows for a moment as the bus hits
+const thump=()=>tick(knock&&knock.t<.42?.3:1)
+const street=(x,z)=>({at:[4+(pos.x-4)*.6+x,1.35,roadZ(4)+z],look:[4+(pos.x-4)*.85+.5,1.35+jump*.6,roadZ(4)*.7+pos.z*.3],fov:58,actor:true})
 // A blueprint of the map on a 10 m grid, which a sweep turns into the finished campus
 const sweep=new T.Plane(new T.Vector3(-1,0,0),0), rest=sweep.clone().negate()
 const ink=new T.LineBasicMaterial({color:'#a8d2ff',transparent:true,opacity:.62,fog:false,clippingPlanes:[rest],depthWrite:false})
@@ -28,21 +31,21 @@ const blueprint={ on(){renderer.localClippingEnabled=true;this.was=[];this.lines
   at(x){sweep.constant=x;rest.constant=-x;edge.position.x=x},
   off(){if(!this.was)return;for(let m of this.was)m.clippingPlanes=null;for(let w of this.lines){w.removeFromParent();w.geometry.dispose()}plan.removeFromParent();this.was=null} }
 const reelShots=[
- ['hall',4.5,glide([-31,1.9,42],[-14,8,58],[-6,10,6],[6,17,4],58)],
- ['arch',4,{ start(){go(0);safe=1e9;found.clear()}, step(k){keys.add('KeyW');if(k>.1)keys.add('ShiftLeft');pitch=.06;tick()} }],
- ['museum',3,glide([56,1.8,30],[82,4.4,31],[86,9,2],[97,11,2],58)],
- ['library',3,glide([-72,2.2,-99],[-56,6,-103],[-48,9,-156],[-47,13,-156],58)],
- ['green',3,glide([225,2.4,-65],[234,5.4,-50],[256,8,-44],[261,9,-36],60)],
- ['scale',8,{ start(){go(0);pos.set(0,0,20);blueprint.on()}, step(k){let e=soft(Math.max(0,(k-.04)/.96));cam={at:mix([-10,170,62],[22,15,64],e),look:mix([0,0,-22],[3,11,-4],e),fov:54};shadow(0,0);clock+=1/${FPS};{let s=Math.max(0,k-.2)/.4;blueprint.at(-230+250*s+110*Math.max(0,s-.8)**2*25)}}, end(){blueprint.off()} }],
- ['bike',3,{ start(){go(0);safe=1e9;ride(true);pos.set(-62,0,roadZ(-62)-2.2);yaw=-Math.PI/2;face=Math.PI/2;Object.assign(eye,{x:pos.x,z:pos.z,yaw});velocity.set(0,-15);
+ ['hall',2.6,glide([-31,1.9,42],[-14,8,58],[-6,10,6],[6,17,4],58)],
+ ['arch',2.2,{ start(){go(0);safe=1e9;found.clear();pos.set(0,0,17)}, step(){for(let i=0;i<2;i++){keys.add('KeyW');keys.add('ShiftLeft');pitch=.06;tick()}} }],
+ ['bike',2.2,{ start(){go(0);safe=1e9;ride(true);pos.set(-62,0,roadZ(-62)-2.2);yaw=-Math.PI/2;face=Math.PI/2;Object.assign(eye,{x:pos.x,z:pos.z,yaw});velocity.set(0,-15);
     while(!(busAt(1,clock,roadZ).x>38&&busAt(1,clock,roadZ).x<42))clock+=1/60},
-   step(){keys.add('ShiftLeft');let x=pos.x+11;toward(x,roadZ(x)-2.2);pitch=.1;tick()} }],
- ['bus',4,{ start(){go(0);safe=0;while(Math.abs(busAt(0,clock,roadZ).x+15)>.2)clock+=1/60;pos.set(4,0,busAt(0,clock,roadZ).z+6.4);yaw=0;velocity.set(0,0);this.h=hits},
-   step(k){let b=busAt(0,clock,roadZ);if(!knock&&hits==this.h&&pos.z>b.z+.3)keys.add('KeyW');tick();cam={at:[11+k*1.5,1.5,pos.z*.25+roadZ(4)*.75+9.5],look:[pos.x*.75+1,1.5+jump*.5,roadZ(4)*.8+pos.z*.2],fov:56,actor:true}} }],
- ['rain',3,{ start(){go(0);safe=1e9;quest.start(missions.find(m=>m.id=='brolly'));pos.set(-24.5,0,11.2);let x=-40,z=12;yaw=Math.atan2(pos.x-x,pos.z-z);face=yaw+pi;Object.assign(eye,{x:pos.x,z:pos.z,yaw});velocity.set(0,-5)}, step(k){toward(-40,12);if(Math.hypot(pos.x+40,pos.z-12)<1.6)keys.clear();pitch=.08;tick()}, end(){quest.stop()} }],
- ['grad',3,{ start(){go(0);for(let n=0;n<4000&&buses.some((_,i)=>[0,1,2,3].some(t=>Math.abs(busAt(i,clock+t,roadZ).x)<34));n++)clock+=.1;let put=this.put=people.set;people.set=(i,x,z,t,p,s)=>put.call(people,i,x,z,t,p,Math.hypot(x,z-26)<13?0:s);safe=1e9;this.was=style;dress([style[0],style[1],style[2],3]);pos.set(0,0,27);face=0;let n=scene.children.length;quest.confetti();this.bits=scene.children[n];let a=this.bits.geometry.attributes.position;for(let i=0;i<a.count;i++)if(a.getZ(i)>30)a.setZ(i,a.getZ(i)-13)},
-   step(k){if((k>.1&&!this.a)||(k>.5&&!this.b)){k>.45?this.b=1:this.a=1;leap()}tick();face=0;this.bits.position.y=1-k*8;cam={at:[Math.sin(k*1.1-.5)*4.2,1.2+k*.5,33.4-k*.8],look:[0,2.2+k*.5,22],fov:60,actor:true}}, end(){scene.remove(this.bits);people.set=this.put;dress(this.was)} }],
- ['sun',5,glide([48,31,-104],[26,50,-130],[-8,25,-4],[-38,38,24],60)],
+   step(){keys.add('ShiftLeft');let x=pos.x+11;toward(x,roadZ(x)-2.2);pitch=.1;tick(1.5)} }],
+ ['bus',3.2,{ start(){go(0);safe=0;while(Math.abs(busAt(0,clock,roadZ).x+15)>.2)clock+=1/60;pos.set(4,0,busAt(0,clock,roadZ).z+6.4);yaw=0;velocity.set(0,0);this.h=hits;for(let i=0;i<48;i++){keys.clear();this.walk();tick()}},
+   walk(){if(!knock&&hits==this.h&&pos.z>busAt(0,clock,roadZ).z+.3)keys.add('KeyW')}, step(){this.walk();thump();cam=street(3.2,6.3)} }],
+ ['museum',1.3,glide([56,1.8,30],[82,4.4,31],[86,9,2],[97,11,2],58)],
+ ['library',1.3,glide([-72,2.2,-99],[-56,6,-103],[-48,9,-156],[-47,13,-156],58)],
+ ['green',1.3,glide([225,2.4,-65],[234,5.4,-50],[256,8,-44],[261,9,-36],60)],
+ ['scale',5.4,{ start(){go(0);pos.set(0,0,20);blueprint.on()}, step(k){let e=soft(Math.max(0,(k-.04)/.96));cam={at:mix([-10,170,62],[22,15,64],e),look:mix([0,0,-22],[3,11,-4],e),fov:54};shadow(0,0);clock+=1/${FPS};{let s=Math.max(0,k-.2)/.4;blueprint.at(-230+250*s+110*Math.max(0,s-.8)**2*25)}}, end(){blueprint.off()} }],
+ ['rain',2.2,{ start(){go(0);safe=1e9;quest.start(missions.find(m=>m.id=='brolly'));pos.set(-24.5,0,11.2);let x=-40,z=12;yaw=Math.atan2(pos.x-x,pos.z-z);face=yaw+pi;Object.assign(eye,{x:pos.x,z:pos.z,yaw});velocity.set(0,-5)}, step(k){toward(-40,12);if(Math.hypot(pos.x+40,pos.z-12)<1.6)keys.clear();pitch=.08;tick()}, end(){quest.stop()} }],
+ ['grad',3.8,{ start(){go(0);safe=0;this.was=style;dress([style[0],style[1],style[2],3]);while(Math.abs(busAt(0,clock,roadZ).x+17)>.2)clock+=1/60;pos.set(4,0,busAt(0,clock,roadZ).z);velocity.set(0,0);face=0;this.h=hits;let n=scene.children.length;quest.confetti();this.bits=scene.children[n]},
+   step(k){if(hits==this.h){face=0;if(jump==0&&k>.04)leap()}thump();if(hits==this.h)face=0;this.bits.position.y=1-k*9;cam=street(1.6,6.4)}, end(){scene.remove(this.bits);dress(this.was)} }],
+ ['sun',2.8,glide([48,31,-104],[26,50,-130],[-8,25,-4],[-38,38,24],60)],
 ]
 let bees=0,struck=0,events=[]
 window.film={ events:()=>events, end(){shot.end?.();shot=null}, list:reelShots.map(([name,s])=>[name,Math.round(s*${FPS})]),
@@ -54,12 +57,12 @@ const NAME = '<b>MANCHESTER<br>SIMULATOR</b>'
 const captions = [
   ['hall', 'hall', NAME],
   ['scale', 'scale', '<i>Real map data, 1:1 scale</i>'],
-  ['sun', 'sun', NAME + '<p>Play it free in your browser<br><u>ammar-lby.github.io/uom-simulator</u></p>'],
+  ['sun', 'sun', NAME + '<p><u>ammar-lby.github.io/uom-simulator</u></p>'],
 ]
 const card = (html) => {
   const font = (n, w) => 'url(data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, '../node_modules/@fontsource', n, 'files', n + '-latin-' + w + '-normal.woff2'), 'base64') + ')'
   return `<style>@font-face{font-family:C;src:${font('barlow-condensed', 700)}}@font-face{font-family:B;src:${font('barlow', 600)}}
-body{margin:0;width:${W}px;height:${H}px;color:#fff;font:600 46px/1.35 B;text-shadow:0 2px 6px #0008,0 2px 24px #000c}
+body{margin:0;width:${W}px;height:${H}px;color:#fff;font:600 52px/1.35 B;text-shadow:0 2px 6px #0008,0 2px 24px #000c}
 .box{position:absolute;left:90px;bottom:84px}b{display:inline-block;font:700 136px/.94 C;color:#111;background:#fff;padding:20px 34px 24px;border-radius:8px;box-shadow:inset 0 0 0 6px #fff,inset 0 0 0 10px #111,0 8px 40px #0006;text-shadow:none}
 i{display:inline-block;font:700 74px/1 C;color:#111;background:#ffc629;padding:16px 28px 20px;border-radius:8px;box-shadow:0 8px 36px #0005;text-shadow:none}
 p{margin:26px 0 0}u{color:#ffd65c;text-decoration:none}</style><div class=box>${html}</div>`
