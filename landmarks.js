@@ -11,6 +11,7 @@ import {
   mesh,
   rand,
 } from './world'
+import { stoneMat } from './buildings/kit'
 const tan = '#c49f75',
   sand = '#d6b78c',
   edge = '#e8cfa6',
@@ -403,5 +404,5 @@ export function landmarks() {
             0.024,
           )
   }
-  b.finish()
+  b.finish(scene, stoneMat)
 }

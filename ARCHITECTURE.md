@@ -13,7 +13,8 @@ flowchart LR
   landmarks --> game
   motion[motion.js<br/>pure maths] --> game
   quests[quests.js<br/>missions] --> game
-  game --> build[build.cjs] --> html[single HTML file]
+  game --> post[post.js<br/>light and colour]
+  post --> build[build.cjs] --> html[single HTML file]
 ```
 
 ## Coordinates
@@ -48,8 +49,22 @@ Press **I** in the game to see the collision shapes.
 | Three kinds of ordinary wall | One texture array, so one material |
 | Brick up close | Drawn by the shader in world space, fading out before it shimmers |
 | Hidden walls behind near ones | Nearest meshes draw first |
-| Slow graphics chips | Auto detail lowers the render size, checks that it helped, then shortens the view. It ignores throttled background tabs and recovers when there is room |
+| Smeared kerbs and lawns | Roads, paths, lawns and markings are flat geometry painted in order over one slab, so edges stay sharp at any distance. Only soft shade under walls and trees is an image |
+| Soft picture | Auto detail starts at the screen's own resolution |
+| Slow graphics chips | Auto detail gives up effects first, then lowers the render size, checks that it helped, then shortens the view. It ignores throttled background tabs and recovers when there is room |
+| Battery savers that cap the browser at 30 frames a second | When frames arrive slowly, the game times how long one takes to draw. If drawing is quick, the picture stays sharp |
 | Stutter on first sight of a building | Every mesh and shader is drawn once behind the loading screen |
+
+### Finishing passes
+
+`post.js` draws the scene into a high dynamic range target with 4× antialiasing, then adds:
+
+1. **Contact shadows** at half size: 12 samples around each pixel, rebuilt from the depth buffer and smoothed without crossing edges.
+2. **Sun shafts** at quarter size, only when the camera faces the sun.
+3. **Glow** from bright windows, signs and sky, through five shrinking copies.
+4. **Colour:** light sharpening, a soft limit on bright areas, contrast, a slight vignette and dithering so the sky does not band.
+
+Software rendering skips all of this.
 
 ### Measured effect
 
@@ -68,7 +83,7 @@ The detailed Main Library and Old Quadrangle were added later and cost about 10 
 | Command | What it covers |
 | --- | --- |
 | `npm test` | Point in polygon, closest point, grid against a full scan, easing, bus paths and impacts, map data, credits, offline build |
-| `npm run verify` | A bot finds its own routes with A*, reaches every destination, bee and sign, finishes all eight missions and gets hit by six buses |
+| `npm run verify` | A bot finds its own routes with A*, reaches every destination, bee and sign, finishes all eight missions, gets hit by six buses and runs the finishing passes once |
 | `npm run bench` | Frame time, draw calls and triangles at five fixed viewpoints |
 
 GitHub Actions runs the build, the unit tests and the bot on every push to `main`. It also fails if the committed build does not match the source.
@@ -77,4 +92,4 @@ GitHub Actions runs the build, the unit tests and the bot on every push to `main
 
 - Building heights are estimated from storeys in photos. The map has none for these buildings.
 - The ground is level.
-- Speed has been measured on one real graphics chip, a laptop's built-in AMD Radeon 760M: about 5 ms a frame at 943 × 983. Other hardware has not been tested.
+- Speed has been measured on one real graphics chip, a laptop's built-in AMD Radeon 760M: 91 to 111 frames a second at 1920 × 1200 with every effect on, at five places. Other hardware has not been tested.

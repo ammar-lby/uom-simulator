@@ -37,6 +37,7 @@ import {
 import { quests } from './quests'
 import { follow, busAt, relative, impact, BUS } from './motion'
 import { inspector } from './inspect'
+import { finisher } from './post'
 const $ = (id) => document.getElementById(id),
   view = $('view'),
   show = (id, state) => ($(id).hidden = !state)
@@ -75,13 +76,21 @@ const gpu = (() => {
 const noGpu = /swiftshader|llvmpipe|basic render|software/i.test(gpu)
 let renderer = new T.WebGLRenderer({
   canvas: view,
-  antialias: !noGpu,
+  antialias: false, // the finishing passes smooth edges themselves
   alpha: false,
   powerPreference: 'high-performance',
 })
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFShadowMap
 renderer.shadowMap.autoUpdate = false
+renderer.info.autoReset = false
+// Software drawing skips the finishing passes
+const fx = noGpu ? null : finisher(renderer)
+function paint() {
+  renderer.info.reset()
+  if (fx) fx.render(scene, camera)
+  else renderer.render(scene, camera)
+}
 let camera = new T.PerspectiveCamera(55, 1, 0.12, 640),
   clock = 0,
   aspect = 1,
@@ -101,7 +110,7 @@ async function progress(pct, text) {
   lastPaint = performance.now()
 }
 await progress(5, 'Laying out Oxford Road')
-let { cloud, dome } = sky()
+let { cloud, dome } = sky(noGpu ? 2048 : 4096)
 await progress(8, 'Raising ' + data.b.length.toLocaleString('en-GB') + ' buildings')
 buildings(registry.flatMap((r) => r.ids))
 await progress(24, 'Building Whitworth Hall and the arch')
@@ -184,8 +193,8 @@ function shadow(x, z) {
     .add(sunAt)
   renderer.shadowMap.needsUpdate = true
 }
-// Auto keeps the frame rate up by moving the render size between these pixel counts
-const auto = { px: 1.25e6, max: 2.1e6, min: 3.2e5, slow: 0, fast: 0, hold: 0, n: 0, sum: 0, fps: 60, tier: 0, before: 0, wasted: 0, done: false, stalled: false, rises: 0 }
+// Auto starts at the screen's own resolution and moves between these pixel counts to keep the frame rate up
+const auto = { px: fine.matches ? 5e6 : 1.8e6, max: fine.matches ? 5e6 : 2.6e6, min: 3.2e5, slow: 0, fast: 0, hold: 0, n: 0, sum: 0, fps: 60, tier: 0, before: 0, wasted: 0, done: false, stalled: false, rises: 0, cost: Infinity }
 function resize() {
   aspect = innerWidth / innerHeight
   camera.aspect = aspect
@@ -193,11 +202,13 @@ function resize() {
     h = innerHeight,
     dpr = devicePixelRatio,
     scale
-  if (pixels >= 3) scale = Math.min(dpr, Math.sqrt((pixels == 3 ? 3.6e6 : auto.px) / (w * h)))
+  if (pixels >= 3) scale = Math.min(dpr, Math.sqrt((pixels == 3 ? 8.3e6 : auto.px) / (w * h)))
   else scale = Math.min(dpr, [216, 344, 640][pixels] / Math.min(h, w), 1280 / Math.max(w, h))
   view.style.imageRendering = pixels >= 3 ? 'auto' : 'pixelated'
   renderer.setPixelRatio(1)
   renderer.setSize(Math.round(w * scale), Math.round(h * scale), false)
+  fx?.resize(view.width, view.height)
+  if (fx && pixels != 4) fx.level = pixels == 3 ? 2 : 0
   camera.updateProjectionMatrix()
 }
 function setTier(n) {
@@ -206,6 +217,15 @@ function setTier(n) {
   reach.detail = [62, 40, 22][n]
   setRain(wet)
   lastCull.x = 1e9
+}
+// Time a few whole frames, waiting for the graphics chip. Battery savers cap browsers at 30 frames a second,
+// and frames that arrive slowly but draw quickly must not cost any sharpness.
+const pixel = new Uint8Array(4)
+function weigh(start) {
+  if (pixels != 4 || auto.n < 30 || auto.sum / auto.n < 19.5) return
+  let gl = renderer.getContext()
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+  auto.cost = Math.min(auto.cost, performance.now() - start)
 }
 function pace(ms) {
   // Browsers slow down pages in the background, which says nothing about the graphics chip
@@ -219,36 +239,46 @@ function pace(ms) {
   if (auto.stalled && !stalled) return
   auto.sum += Math.min(ms, 400)
   if (++auto.n < 40 && auto.sum < 1500) return
-  let avg = auto.sum / auto.n
+  let avg = auto.sum / auto.n,
+    cost = auto.cost
   auto.n = auto.sum = 0
+  auto.cost = Infinity
   auto.fps = 1000 / avg
   if (pixels != 4) return
   auto.hold--
-  if (avg > 19.5) {
+  if (avg > 19.5 && cost > avg * 0.8) {
     auto.fast = 0
     if (auto.done) return
+    // Give up effects before sharpness
+    if (fx?.level) {
+      fx.level = avg > 32 ? 0 : fx.level - 1
+      return
+    }
     // Fewer pixels only help when the graphics chip is the limit, so check that the last cut worked
     if (auto.before && avg > auto.before * 0.94) auto.wasted++
     auto.before = 0
     if (auto.px > auto.min && auto.wasted < 2) {
       auto.before = avg
-      auto.px = Math.max(auto.min, auto.px * (avg > 32 ? 0.6 : 0.8))
+      auto.px = Math.max(auto.min, Math.min(auto.px, view.width * view.height) * (avg > 32 ? 0.6 : 0.8))
       auto.hold = 25
       resize()
     } else if (auto.tier < 2) {
       if (auto.wasted > 1) auto.px = Math.max(auto.px, 7e5), resize()
       setTier(auto.tier + 1)
     } else auto.done = true
-  } else if (avg < 17.4 && auto.hold < 0 && ++auto.fast > 3) {
+  } else if ((avg < 17.4 || cost < avg * 0.55) && auto.hold < 0 && ++auto.fast > 3) {
     // Room to spare: sharpen the picture, then bring the distance back, a limited number of times
     auto.fast = 0
-    if (auto.px < auto.max) {
+    if (auto.px < auto.max && auto.px < innerWidth * innerHeight * devicePixelRatio ** 2) {
       auto.px = Math.min(auto.max, auto.px * 1.2)
       resize()
     } else if (auto.tier && auto.rises++ < 3) {
       auto.wasted = 0
       auto.done = false
       setTier(auto.tier - 1)
+    } else if (fx && fx.level < 2 && auto.rises++ < 3) {
+      auto.done = false
+      fx.level++
     }
   }
 }
@@ -446,7 +476,7 @@ function display() {
     o.position.y = 1.68 + 0.22 * Math.sin(clock * 3 + i)
     o.rotation.z = 0.18 * Math.sin(clock * 3 + i)
   }
-  renderer.render(scene, camera)
+  paint()
 }
 
 let audio,
@@ -702,7 +732,7 @@ function setRain(on) {
   sunlight.color.set('#ff9a50')
   sunlight.intensity = on ? 0.7 : 2.35
   drops.visible = on
-  for (let o of cloud.children) o.material.color.set(on ? '#a58d9f' : '#ffc3b0')
+  for (let o of cloud.children) o.material.color.set(on ? '#a58d9f' : '#ffffff')
   rainSound()
   lightAt.x = 999
 }
@@ -1352,7 +1382,7 @@ if (!noGpu) {
     o.frustumCulled = false
   })
   renderer.shadowMap.needsUpdate = true
-  renderer.render(scene, camera)
+  paint()
   for (let [o, visible, culled] of was) Object.assign(o, { visible, frustumCulled: culled })
   renderer.shadowMap.needsUpdate = true
 }
@@ -1364,6 +1394,7 @@ setTimeout(() => $('load').remove(), 1100)
 let last = performance.now(),
   smooth = 1 / 60
 function frame(now) {
+  let start = performance.now()
   if (state === 'play' || state === 'menu') pace(now - last)
   // Average out small timing wobbles between frames
   let raw = Math.min(Math.max(now - last, 0) / 1000, 0.085),
@@ -1380,6 +1411,7 @@ function frame(now) {
     renderer.shadowMap.needsUpdate
   )
     display()
+  if (state === 'play' || state === 'menu') weigh(start)
   if (state === 'menu' && lab.on) lab.toggle(false)
   lab.frame(raw * 1000, now)
   requestAnimationFrame(frame)

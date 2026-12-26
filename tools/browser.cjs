@@ -9,7 +9,8 @@ const found = [
   '/usr/bin/google-chrome',
   '/usr/bin/chromium',
 ].find((f) => f && fs.existsSync(f))
-module.exports = async (extra, viewport) => {
+// Software drawing by default, so results match on any machine. Pass true to use the real graphics chip.
+module.exports = async (extra, viewport, gpu = false) => {
   let root = path.join(__dirname, '..'), page = fs.readFileSync(path.join(root, 'dist/Manchester Simulator.html'), 'utf8')
   let js = esbuild.buildSync({
     stdin: { contents: fs.readFileSync(path.join(root, 'game.js'), 'utf8') + extra, resolveDir: root },
@@ -19,7 +20,9 @@ module.exports = async (extra, viewport) => {
   fs.writeFileSync(file, page.slice(0, page.lastIndexOf('<script type="module">') + 22) + js + '</script></body></html>')
   let browser = await pw.chromium.launch({
     executablePath: found, headless: true,
-    args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+    args: gpu
+      ? ['--ignore-gpu-blocklist', '--enable-gpu', ...(process.platform == 'win32' ? ['--use-angle=d3d11'] : [])]
+      : ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
   })
   let p = await browser.newPage({ viewport, offline: true }), errors = []
   p.on('pageerror', (e) => errors.push(String(e)))

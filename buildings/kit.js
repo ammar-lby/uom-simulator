@@ -38,6 +38,28 @@ brickMat.onBeforeCompile = (s) => {
     )
 }
 
+// Ashlar for the sandstone fronts: large courses with fine joints and a little weathering. Skips lit windows, slate and tiles.
+export const stoneMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+stoneMat.onBeforeCompile = (s) => {
+  s.vertexShader = common.vertex(s.vertexShader)
+  s.fragmentShader =
+    'varying vec3 wP,wN;\n' +
+    common.hash +
+    s.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+{ vec3 C=diffuseColor.rgb; float isStone=step(.4,C.r)*step(C.r,.9)*step(C.r*.18,C.b)*step(C.b,C.r*.75)*step(C.r*.38,C.g)*step(C.g,C.r*.9)*step(abs(wN.y),.5);
+  float u=abs(wN.x)>abs(wN.z)?wP.z:wP.x;
+  vec2 q=vec2(u/.95,wP.y/.42); float row=floor(q.y); q.x+=.5*mod(row,2.)+.2*cell(vec2(row,7.));
+  vec2 f=fract(q), w=fwidth(q);
+  float near=isStone*(1.-smoothstep(.2,.7,max(w.x,w.y)));
+  float joint=max(1.-smoothstep(.012,.02+w.x,min(f.x,1.-f.x)),1.-smoothstep(.025,.04+w.y,min(f.y,1.-f.y)));
+  float tone=.88+.2*cell(vec2(floor(q.x),row));
+  diffuseColor.rgb*=mix(1.,tone*(1.-.26*joint),near);
+  diffuseColor.rgb*=mix(1.,.93+.12*cell(floor(vec2(u,wP.y)/2.7)),isStone); }`,
+    )
+}
+
 // Glazing: sky reflection that rises with viewing angle, a slight tilt per pane, lit rooms after dark.
 export const glassMat = new T.MeshLambertMaterial({
   vertexColors: true,

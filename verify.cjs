@@ -38,6 +38,11 @@ window.checkBus=()=>{ const out=[];quest.stop();go(0);ride(false);for(const i of
  let hit=hits>n0;t=0;while(knock&&t++<400){clock+=1/60;update(1/60);ease(1/60);if(t%40==0)display();up=Math.max(up,jump)}
  out.push(mode+(hit&&!knock&&up>.4&&!solid(pos.x,pos.z)&&Math.abs(pos.z-roadZ(pos.x))>5?' ok':' BAD')+' '+up.toFixed(1)+'m '+(t/60).toFixed(1)+'s')}ride(false);return out}
 window.perf=()=>{let out=[];for(const i of [0,1,2,7,12,18]){go(i);update(1/60);ease(1/60);display();out.push(destinations[i][0]+': '+renderer.info.render.calls+' draws, '+renderer.info.render.triangles+' triangles')}out.push('glError '+renderer.getContext().getError());return out}
+window.checkFinish=()=>{ // The bot draws in software, which skips the finishing passes, so run them once here
+ const f=finisher(renderer),out=[];go(0);f.resize(320,200)
+ for(const [level,dir] of [[2,1],[2,-1],[1,1],[0,1]]){f.level=level;camera.position.set(0,3,0);camera.lookAt(-118*dir,20,104*dir);camera.updateMatrixWorld();f.render(scene,camera)
+  const gl=renderer.getContext(),px=new Uint8Array(4);gl.readPixels(160,100,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);out.push(level+(px[0]+px[1]+px[2]>20&&!gl.getError()?' ok':' BAD'))}
+ return out}
 window.ready=true`
 ;(async () => {
   let { browser, p, errors } = await open(
@@ -58,6 +63,9 @@ window.ready=true`
     let bus = await p.evaluate(() => window.checkBus())
     console.log('Bus:', bus.join(' | '))
     fail ||= bus.some((b) => b.includes('BAD'))
+    let finish = await p.evaluate(() => window.checkFinish())
+    console.log('Finishing passes:', finish.join(' | '))
+    fail ||= finish.some((f) => f.includes('BAD'))
     console.log((await p.evaluate(() => window.perf())).join('\n'))
     if (errors.length) (fail = true), console.log('Console errors:', [...new Set(errors)].slice(0, 6))
   } finally {

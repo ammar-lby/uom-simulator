@@ -71,9 +71,9 @@ Buses are solid and can knock the player over. It is played as slapstick: a tumb
 - Trees switch between a full and a light model by distance.
 - Glazing bars and other thin parts are split into 40 m tiles and draw only within about 62 m, and buildings within about 430 m.
 - All fixed signs share one texture and one draw call. So does the strolling crowd. Ordinary walls share one material.
-- Shadows take 4 samples and redraw only after 38 m of movement.
-- Auto detail changes the render size from measured frame times, then shortens the view if that is not enough.
+- Shadows take 9 samples on a graphics chip, 4 in software, and redraw only after 38 m of movement.
+- Auto detail starts at full screen resolution. If frames run slow it drops the finishing effects, then the render size, then shortens the view.
 
 ## Budgets
 
-Measured in the automated run: 58 to 83 draw calls and about 163,000 to 256,000 triangles at the six checked views, WebGL error 0. Each landmark uses at most three merged meshes, plus its signs. Frame time has not been measured on a real graphics card.
+Measured in the automated run: 87 to 136 draw calls and about 361,000 to 636,000 triangles at the six checked views, counting the shadow pass, WebGL error 0. The ground is about 147,000 of those triangles. Each landmark uses at most three merged meshes, plus its signs. On a built-in Radeon 760M at 1920 × 1200 the game ran at 91 to 111 frames a second.

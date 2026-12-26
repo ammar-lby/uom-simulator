@@ -19,10 +19,11 @@ import {
   env,
   sunAt,
   cullable,
+  rng,
 } from './world'
 export const sunlight = new T.DirectionalLight(0xffe1b4, 2.24),
   skyLight = new T.HemisphereLight(0xf6f9ff, 0xeadfce, 1.58)
-export function sky() {
+export function sky(shadowSize = 2048) {
   scene.add(skyLight, sunlight, sunlight.target)
   sunlight.castShadow = true
   let sh = sunlight.shadow
@@ -35,7 +36,7 @@ export function sky() {
     far: 395,
   })
   sh.camera.updateProjectionMatrix()
-  sh.mapSize.set(2048, 2048)
+  sh.mapSize.set(shadowSize, shadowSize)
   sh.normalBias = 0.07
   sh.bias = -0.00021
   sh.radius = 1
@@ -48,7 +49,7 @@ export function sky() {
       vertexShader:
         'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `varying vec3 dir; uniform vec3 high,mid,low,sun,at;void main(){
- vec3 d=normalize(dir);float y=floor(d.y*46.+.5)/46.;
+ vec3 d=normalize(dir);float y=d.y;
  vec3 c=mix(mix(low,mid,smoothstep(.0,.26,y)),high,smoothstep(.16,.78,y));
  // Warm glow round the sun, cooler sky opposite it
  float s=dot(d,at);c=mix(c,mix(mid,high,.45),.34*smoothstep(.1,-.9,s)*(1.-smoothstep(0.,.5,y)));
@@ -62,32 +63,44 @@ export function sky() {
   dome.renderOrder = 2 // after everything solid, so hidden sky costs nothing
   scene.add(dome)
   scene.fog = new T.FogExp2('#d6ecff', 0.0042)
-  let cloud = new T.Group()
+  let cloud = new T.Group(),
+    puff = rng(29)
   scene.add(cloud)
   for (let i = 0; i < 17; i++) {
     let c = canvas(512, 192),
       a = i * 2.4
-    c.fillStyle = '#fff'
-    for (let j = 0; j < 21; j++) {
-      let x = 62 + rand() * 387,
-        r = (24 + rand() * 50) * (1 - (0.64 * Math.abs(x - 260)) / 200)
-      c.beginPath()
-      c.arc(x, 131 - r * 0.55, r, 0, TAU)
-      c.fill()
+    // Soft puffs on a flat base, then sunset colour from below and cool shade on top
+    for (let j = 0; j < 60; j++) {
+      let x = 256 + (puff() + puff() + puff() - 1.5) * 165,
+        r = (30 + puff() * 38) * (1 - Math.min(0.6, Math.abs(x - 256) / 330)),
+        y = 150 - r * (0.75 + puff() * 0.6),
+        g = c.createRadialGradient(x, y, 0, x, y, r)
+      g.addColorStop(0, '#ffffffc0')
+      g.addColorStop(0.55, '#ffffff66')
+      g.addColorStop(1, '#ffffff00')
+      c.fillStyle = g
+      c.fillRect(x - r, y - r, 2 * r, 2 * r)
     }
-    c.beginPath()
-    c.ellipse(253, 144, 246, 20, 0, 0, TAU)
-    c.fill()
+    c.globalCompositeOperation = 'source-atop'
+    let glow = c.createLinearGradient(0, 40, 0, 165)
+    glow.addColorStop(0, '#b98fc0')
+    glow.addColorStop(0.45, '#f3a7a6')
+    glow.addColorStop(1, '#ffd9a0')
+    c.fillStyle = glow
+    c.fillRect(0, 0, 512, 192)
     let o = new T.Sprite(
       new T.SpriteMaterial({
         map: texture(c),
         transparent: true,
         depthWrite: false,
-        opacity: 0.9,
+        opacity: 0.85,
         fog: false,
       }),
     )
-    o.position.set(Math.sin(a) * 310, 24 + rand() * 188, Math.cos(a) * 310)
+    for (let j = 0; j < 42; j++) rand() // keeps the rest of the city's random choices where they were
+    let y = 24 + rand() * 188
+    if (y > 45 && y < 150) y += 105 // leaves a clear band for the sun
+    o.position.set(Math.sin(a) * 310, y, Math.cos(a) * 310)
     o.scale.set(132, 49, 1).multiplyScalar(0.55 + rand())
     cloud.add(o)
   }
